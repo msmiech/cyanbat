@@ -15,7 +15,7 @@ composeMultiplatform = "1.12.2"
 composeMultiplatformMaterial3 = "1.9.0"
 kotlinxCoroutines = "1.11.0"
 # The browser's DOM for Kotlin/Wasm, which no longer comes with the standard library.
-kotlinxBrowser = "0.5.0"
+kotlinxBrowser = "0.6.1"
 # Game controllers on the desktop, through SDL 3, whose natives LWJGL publishes for every desktop.
 lwjgl = "3.4.3"
 android-compileSdk = "37"
