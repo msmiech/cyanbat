@@ -1,7 +1,7 @@
 [versions]
 activityKtx = "1.13.0"
 agp = "9.5.3"
-kotlin = "2.5.0"
+kotlin = "2.4.21"
 coreKtx = "1.19.1"
 datastore = "1.3.0"
 lifecycleViewmodelCompose = "2.11.1"
@@ -11,14 +11,17 @@ jetbrainsLifecycle = "2.11.0"
 composeMaterial3 = "1.5.0"
 compose = "1.13.1"
 composeBom = "2026.12.00"
-composeMultiplatform = "1.13.0"
-composeMultiplatformMaterial3 = "1.13.0"
+composeMultiplatform = "1.12.2"
+composeMultiplatformMaterial3 = "1.9.0"
 kotlinxCoroutines = "1.11.0"
 # The browser's DOM for Kotlin/Wasm, which no longer comes with the standard library.
 kotlinxBrowser = "0.6.1"
 # Game controllers on the desktop, through SDL 3, whose natives LWJGL publishes for every desktop.
 lwjgl = "3.4.3"
 android-compileSdk = "37"
+# Compose 1.13's Android libraries refuse to be compiled against less than 37.1. A minor level only
+# adds APIs and changes no behavior, so targetSdk stays where it is.
+android-compileSdkMinor = "1"
 android-minSdk = "26"
 android-targetSdk = "37"
 jvmToolchain = "25"
