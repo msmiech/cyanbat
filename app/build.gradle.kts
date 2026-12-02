@@ -51,7 +51,11 @@ extensions.configure<ApplicationExtension> {
 
     // Assets live at the repo root so the desktop module can use the same copy.
     sourceSets["main"].assets.directories += rootProject.file("assets").path
-    compileSdk = libs.versions.android.compileSdk.get().toInt()
+    compileSdk {
+        version = release(libs.versions.android.compileSdk.get().toInt()) {
+            minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
+        }
+    }
 
     defaultConfig {
         applicationId = "at.smiech.cyanbat"
