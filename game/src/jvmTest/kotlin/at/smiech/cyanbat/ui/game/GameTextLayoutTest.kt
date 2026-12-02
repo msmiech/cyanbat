@@ -54,6 +54,7 @@ import at.smiech.cyanbat.util.QUIT_BUTTON_WIDTH
 import at.smiech.cyanbat.util.STAGE_TIMER_FONT_SIZE
 import at.smiech.engine.InputMethod
 import at.smiech.engine.impl.ComposeGraphics
+import at.smiech.engine.impl.registerComposeBackend
 import java.io.File
 import javax.imageio.ImageIO
 import kotlin.test.Test
@@ -68,6 +69,11 @@ import kotlin.test.assertTrue
  * each line at.
  */
 class GameTextLayoutTest {
+
+    // There is no window here to give Compose a backend to draw with, and g needs one.
+    init {
+        registerComposeBackend()
+    }
 
     private val g = ComposeGraphics(
         FRAME_BUFFER_WIDTH,

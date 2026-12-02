@@ -51,6 +51,12 @@ browser and on iOS. There is no framebuffer bitmap.
 - The desktop decodes assets with Skia and marks them immutable (`DesktopGame.loadImage`). Compose's
   desktop canvas wraps a bitmap in a new Skia image every time it draws it, and copies one that
   could still change: the desert's ground was a copy of its whole sheet for every strip.
+- On the desktop, Compose draws images, canvases and text through a backend that a window registers
+  as it opens, and nothing registers before. What draws with no window open - the tests, the
+  recorder - calls `registerComposeBackend` (the engine's JVM code) first. Registering directly is
+  internal API, so it makes a scene of one pixel and closes it, for what the scene's start does.
+  `DesktopGame` calls it before it builds anything, so what builds one needs nothing more; a test
+  that draws on its own does, as `ComposeGraphicsTest` does.
 - A picture can be made from pixels as the game runs (`Graphics.newPixmap(width, height, pixels)`),
   as the endless stage's land is. Each host hands `ComposeGraphics` its platform's own way of
   wrapping pixels in an immutable bitmap (`makeImage`); without one, `paintImage` paints them in run

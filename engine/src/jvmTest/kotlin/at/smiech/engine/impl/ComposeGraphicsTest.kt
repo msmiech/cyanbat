@@ -29,6 +29,11 @@ import kotlin.test.assertTrue
  */
 class ComposeGraphicsTest {
 
+    // There is no window here to give Compose a backend to draw with.
+    init {
+        registerComposeBackend()
+    }
+
     /**
      * The game right-aligns, centers and wraps text by these widths. A width that came up short would
      * run text off the frame or out of its card; one that came up long would leave it short of the
