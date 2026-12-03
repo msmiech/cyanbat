@@ -3,11 +3,13 @@ package at.smiech.cyanbat.desktop
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.createFontFamilyResolver
 import at.smiech.engine.impl.ComposeGame
 import at.smiech.engine.impl.ComposeGraphics
 import at.smiech.engine.impl.ControlHandler
 import at.smiech.engine.impl.DesktopAudio
+import at.smiech.engine.impl.registerComposeBackend
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorType
 import org.jetbrains.skia.Image
@@ -29,7 +31,7 @@ class DesktopGame(
         frameBufferWidth,
         frameBufferHeight,
         ::loadImage,
-        createFontFamilyResolver(),
+        fontFamilyResolver(),
         ::makeImage,
     ),
     DesktopAudio(::openAsset),
@@ -48,6 +50,16 @@ class DesktopGame(
         captured.readPixels(capturedPixels)
         return capturedPixels
     }
+}
+
+/**
+ * The platform's fonts, once Compose has a backend to draw with. The window brings one, but the
+ * tests and the recorder build a game with none open; this is the first thing a game builds that
+ * needs it.
+ */
+private fun fontFamilyResolver(): FontFamily.Resolver {
+    registerComposeBackend()
+    return createFontFamilyResolver()
 }
 
 /** Assets are classpath resources; see the resources srcDir in build.gradle.kts. */
