@@ -63,7 +63,8 @@ rather than work around it.
   `GameTextLayoutTest`, `SoundEffectFilesTest`, `AppIconTest`, `ComposeGraphicsTest` - changes only
   together with what it pins, and on purpose.
 - The lagoon's second boss is a secret. Nothing a player meets outside the run shows or names it:
-  not the stage select, the README, the recorder's reel or a store listing.
+  not the stage select, the README, the recorder's reel, a store listing or a PR title, which the
+  release's notes list.
 
 **Before saying it is done.**
 
@@ -245,14 +246,21 @@ every change goes in this file, and what explains one part goes in that part's.
 - **Versions and releases.**
     - Every artifact's version comes from `cyanbat.version` in `gradle.properties`. The root build
       derives `versionCode` as `major * 10000 + minor * 100 + patch`.
-    - Pushing a bare tag makes the Release workflow build and publish the APK, the desktop
-      installers and an unsigned iOS `.ipa`. A `-rcN` suffix publishes a pre-release. Running the
-      workflow by hand is a rehearsal that publishes nothing. Both are the owner's to do.
-    - `cyanbat.version` is kept in step with the newest tag through a `chore/bump-version-X.Y` PR
-      titled "Stamp untagged builds X.Y". The same PR bumps the iOS app's `MARKETING_VERSION` and
-      `CURRENT_PROJECT_VERSION` in `iosApp/Configuration/Config.xcconfig`.
-    - The iOS app goes to the App Store from a Mac, by `iosApp/archive.sh X.Y` on the tagged commit,
-      not from the Release workflow, whose `.ipa` is unsigned; see `docs/ios-release.md`.
+    - Pushing a bare tag, `X.Y` or `X.Y.Z`, makes the Release workflow build and publish the APK,
+      the desktop installers and an unsigned iOS `.ipa`. A `-rcN` suffix publishes a pre-release.
+      Running the workflow by hand is a rehearsal that publishes nothing. Both are the owner's to
+      do.
+    - When the owner asks an agent for a release: tag `origin/main`'s head once CI has passed on
+      it, as a lightweight tag like the ones before; watch the run to its end; check that the
+      release holds the APK, its R8 mapping, the `.msi`, `.dmg`, `.deb` and `.ipa`; then open the
+      stamp PR below. The release's notes are GitHub's, generated from the titles of the PRs merged
+      since the release before.
+    - `cyanbat.version` is kept in step with the newest tag through a `chore/bump-version-<tag>` PR
+      titled "Stamp untagged builds <tag>" - 3.6 or 3.6.1, as the tag is written. The same PR bumps
+      the iOS app's `MARKETING_VERSION` (always three numbers) and `CURRENT_PROJECT_VERSION` (the
+      Android `versionCode`) in `iosApp/Configuration/Config.xcconfig`.
+    - The iOS app goes to the App Store from a Mac, by `iosApp/archive.sh <tag>` on the tagged
+      commit, not from the Release workflow, whose `.ipa` is unsigned; see `docs/ios-release.md`.
 
 ## Agent files
 
