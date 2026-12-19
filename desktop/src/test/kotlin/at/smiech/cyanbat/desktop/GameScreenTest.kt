@@ -603,6 +603,35 @@ class GameScreenTest {
     }
 
     /**
+     * A running stage is drawn part of the way between the last tick and the next; a paused one
+     * where everything stands, and so too once it carries on, until a tick has moved it on.
+     */
+    @Test
+    fun `a running stage is drawn between two ticks and a held one where everything stands`() =
+        flight(JUNGLE) {
+            fun drawnAt(): Float {
+                screen.present(0f)
+                return probe.world.interpolation
+            }
+            screen.update(TICK_INITIAL * 0.5f)
+            assertEquals(1f, drawnAt(), "no tick has run yet")
+            screen.update(TICK_INITIAL)
+            assertEquals(0.5f, drawnAt(), 0.001f, "half a tick past the last")
+
+            game.controlHandler.onButtonPress(GameButton.PAUSE)
+            screen.update(TICK_INITIAL * 0.25f)
+            assertEquals(1f, drawnAt(), "paused")
+            fly(RESUME_ARMING_SECONDS + 0.1f)
+            game.controlHandler.onButtonPress(GameButton.CONFIRM)
+            screen.update(FRAME_SECONDS)
+
+            screen.update(TICK_INITIAL * 0.25f)
+            assertEquals(1f, drawnAt(), "carrying on, with no tick since the pause")
+            screen.update(TICK_INITIAL * 0.5f)
+            assertEquals(0.25f, drawnAt(), 0.001f, "a tick since, and a quarter past it")
+        }
+
+    /**
      * Android's back gesture, the second time, on the pause screen: a touch at the edge of the
      * screen that the system cancels as it takes the swipe over, and then Back. The cancel read as a
      * tap and resumed the run, the Back paused it again, and a player on gesture navigation could

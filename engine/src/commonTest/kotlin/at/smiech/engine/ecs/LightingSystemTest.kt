@@ -367,6 +367,43 @@ class LightingSystemTest {
         assertEquals(3, graphics.draws)
     }
 
+    /**
+     * Between two ticks a light and the glints it lays are worked out where the frame draws what
+     * carries them, part of the way through the tick's motion, so neither slips off its sprite.
+     */
+    @Test
+    fun `between two ticks the light is worked out where the frame draws everything`() {
+        val bearer = light(60f, 108f, color = EngineColors.CYAN)
+        val shiny = occluder(100f, 100f, shine = 0.5f)
+        frame()
+        for (id in listOf(bearer, shiny)) {
+            val transform = world.getComponent(id, TransformComponent::class)!!
+            transform.remember()
+            transform.rect = transform.rect.offset(8f, 0f)
+        }
+
+        world.interpolation = 0.5f
+        val lighting = frame()
+
+        assertEquals(64, lighting[0].x, "half of its eight pixels on")
+        assertEquals(104, lighting.glint(0).x, "on the sprite as the frame draws it")
+    }
+
+    /** Drawn at another point between the same two ticks, the light is worked out again. */
+    @Test
+    fun `the light is worked out again for a frame drawn at another point between two ticks`() {
+        light(100f, 100f)
+        world.interpolation = 0.25f
+        val first = frame().version
+
+        world.draw(graphics)
+        assertEquals(first, graphics.lighting!!.version, "worked out again at the same point")
+
+        world.interpolation = 0.75f
+        world.draw(graphics)
+        assertNotEquals(first, graphics.lighting!!.version)
+    }
+
     private fun Lighting.lights(): List<Lighting.Light> = (0 until count).map { this[it] }
 
     private companion object {

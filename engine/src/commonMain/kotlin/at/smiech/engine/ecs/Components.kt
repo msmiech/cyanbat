@@ -4,9 +4,69 @@ import at.smiech.engine.EngineColors
 import at.smiech.engine.Pixmap
 import at.smiech.engine.math.Rect
 import at.smiech.engine.math.Vector2
+import kotlin.math.abs
 
-/** Where an entity is: its axis-aligned box in frame pixels, which collisions are read from. */
-data class TransformComponent(var rect: Rect) : Component
+/**
+ * Where an entity is: its axis-aligned box in frame pixels, which collisions are read from.
+ *
+ * It also remembers where the box stood before the last tick moved it, so that a frame drawn
+ * between two ticks can draw it part of the way from there (see [InterpolationSystem]). Only the
+ * drawing reads that: everything the run decides goes by [rect] alone.
+ */
+data class TransformComponent(var rect: Rect) : Component {
+    /**
+     * The box's corner as [InterpolationSystem] last found it, before the tick that moved it to
+     * [rect]. NaN until it has, so something made since the last tick, a recycled id included, is
+     * drawn where it is rather than smeared in from wherever its id last was.
+     */
+    private var fromLeft = Float.NaN
+    private var fromTop = Float.NaN
+
+    /** Remembers where the box stands now, as where the next tick moves it from. */
+    fun remember() {
+        fromLeft = rect.left
+        fromTop = rect.top
+    }
+
+    /**
+     * For a box made this tick off [source] - a shot off its gun, a wake off the bat's back - which
+     * until the next tick is drawn as far from where it stands as [source] is drawn from its own.
+     * It leaves from where its source is drawn, rather than a tick's flight ahead of it.
+     */
+    fun startFrom(source: TransformComponent) {
+        fromLeft = rect.left + (source.fromLeft - source.rect.left)
+        fromTop = rect.top + (source.fromTop - source.rect.top)
+    }
+
+    /**
+     * How far to shift the box sideways, in frame pixels, to draw it at [interpolation] (0..1) of
+     * the way from where it stood before the last tick to [rect]; see [World.interpolation]. Add it
+     * to the box's x before rounding to the pixel, as the box itself is rounded.
+     */
+    fun drawOffsetX(interpolation: Float): Float =
+        if (glides()) (fromLeft - rect.left) * (1f - interpolation) else 0f
+
+    /** As [drawOffsetX], downward. */
+    fun drawOffsetY(interpolation: Float): Float =
+        if (glides()) (fromTop - rect.top) * (1f - interpolation) else 0f
+
+    /**
+     * Whether the last tick moved the box as flying does: known where it was, and not further than
+     * [SNAP_DISTANCE]. A box put somewhere new - a charge back in from the far edge - is drawn
+     * there at once rather than slid across the frame. A NaN never compares, so it does not glide.
+     */
+    private fun glides(): Boolean =
+        abs(rect.left - fromLeft) <= SNAP_DISTANCE && abs(rect.top - fromTop) <= SNAP_DISTANCE
+
+    private companion object {
+        /**
+         * Further than anything flies in a tick: the fastest, the Naga's strike, covers 8 frame
+         * pixels, and the bat flies 8 under its own power. A drag can move the bat further, which
+         * is the finger's jump and drawn as one.
+         */
+        const val SNAP_DISTANCE = 32f
+    }
+}
 
 /** How far [MovementSystem] moves the entity each tick, in frame pixels. */
 data class VelocityComponent(var velocity: Vector2) : Component

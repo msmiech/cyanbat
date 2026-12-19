@@ -132,7 +132,10 @@ text - and hands it to `GameScreen`. Persistence is interfaces in `:game`, backe
 **Timing.** The shared `GameLoop` clamps a frame's delta to 50 ms, so a resume cannot fast-forward
 the run. `GameScreen` steps `world.update` in fixed 19 ms ticks (`TICK_INITIAL`), and everything
 that paces gameplay - `EnemyGenerator`, `ObstacleGenerator`, the stage clock - is fed that tick.
-Never pace gameplay with the wall clock or a coroutine: a paused game has to be a paused stage.
+Never pace gameplay with the wall clock or a coroutine: a paused game has to be a paused stage. A
+frame is drawn part of the way between two ticks (`World.interpolation`), so whatever draws at an
+entity's box adds the box's `drawOffsetX` and `drawOffsetY` before it rounds, rather than reading
+`rect` alone; see Between ticks in [rendering.md](docs/architecture/rendering.md).
 
 **The frame's shape is part of the game design.** It is 16:9, 640x360 (`FRAME_BUFFER_WIDTH`,
 `FRAME_BUFFER_HEIGHT`), and spawn points, boss stations and the overlays' rows are laid out against

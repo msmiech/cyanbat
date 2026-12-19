@@ -47,6 +47,9 @@ class EndlessScenerySystem(
     /** Seconds of play, for the twinkle, the smoke and the glints. */
     private var clock = 0f
 
+    /** The frame being drawn's [World.interpolation]; see [drawnScroll]. */
+    private var interpolation = 1f
+
     /** The sky, a color per band of rows, worked out once a tick. */
     private val bands = IntArray((HORIZON_Y + BAND_HEIGHT - 1) / BAND_HEIGHT)
 
@@ -111,6 +114,7 @@ class EndlessScenerySystem(
     }
 
     override fun draw(world: World, graphics: Graphics) {
+        interpolation = world.interpolation
         val position = scenery.position
         drawSky(graphics)
         drawStars(graphics, position)
@@ -286,7 +290,7 @@ class EndlessScenerySystem(
         val above = EndlessDay.rowAbove(position)
         val blend = EndlessDay.rowBlend(position)
         val rowHeight = band.height + 1
-        val scrolled = floor(scenery.scroll[band.ordinal]).toInt()
+        val scrolled = floor(drawnScroll(band)).toInt()
         val width = EndlessLand.CHUNK + 1
         for (chunk in scenery.chunks[band.ordinal]) {
             val x = chunk.left - scrolled
@@ -312,7 +316,7 @@ class EndlessScenerySystem(
      * glow under it: puffs swelling and thinning as they climb, each on its own clock.
      */
     private fun drawSmoke(graphics: Graphics) {
-        val scrolled = floor(scenery.scroll[Band.FAR.ordinal])
+        val scrolled = floor(drawnScroll(Band.FAR))
         val night = scenery.darkness
         for (chunk in scenery.chunks[Band.FAR.ordinal]) {
             for (feature in chunk.features) {
@@ -373,7 +377,7 @@ class EndlessScenerySystem(
             )
             y += FOG_ROW
         }
-        val drift = scenery.scroll[band.ordinal] * 1.3f
+        val drift = drawnScroll(band) * 1.3f
         for (bank in 0 until FOG_BANKS) {
             val span = frameWidth + 240f
             val bx = ((bank * 197f - drift) % span + span) % span - 120f
@@ -421,6 +425,14 @@ class EndlessScenerySystem(
             index++
         }
     }
+
+    /**
+     * How far [band] has scrolled as the frame draws it: short of where the last tick scrolled it
+     * by the share of the next tick the frame has yet to reach (see [World.interpolation]), as
+     * every sprite is, so what stands on the land keeps its footing between ticks.
+     */
+    private fun drawnScroll(band: Band): Float =
+        scenery.scroll[band.ordinal] - band.speed * (1f - interpolation)
 
     private fun circle(graphics: Graphics, x: Float, y: Float, radius: Float, color: Int) {
         val size = (radius * 2f).roundToInt()

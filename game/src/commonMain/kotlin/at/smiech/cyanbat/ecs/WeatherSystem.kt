@@ -486,12 +486,14 @@ class WeatherSystem(
     private fun drawFront(world: World, graphics: Graphics) {
         val shade = scenery.ambient()
         for (i in 0 until count) if (near[i]) drawParticle(graphics, i, shade)
+        val interpolation = world.interpolation
         world.forEach(transforms, sprites, marks) { id ->
+            val transform = transforms.require(id)
             drawMarks(
                 graphics,
                 marks.require(id),
-                transforms.require(id).rect.left,
-                transforms.require(id).rect.top,
+                transform.rect.left + transform.drawOffsetX(interpolation),
+                transform.rect.top + transform.drawOffsetY(interpolation),
                 sprites.require(id),
                 shade
             )
@@ -600,7 +602,7 @@ class WeatherSystem(
 
     /**
      * [worn]'s marks over its sprite, placed as [at.smiech.engine.ecs.RenderSystem] places the
-     * sprite (at its box's corner, magnified, and turned about its middle).
+     * sprite (at its box's corner as drawn, magnified, and turned about its middle).
      */
     private fun drawMarks(
         graphics: Graphics,

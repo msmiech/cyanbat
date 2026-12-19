@@ -208,6 +208,7 @@ import at.smiech.engine.ecs.HealthBarSystem
 import at.smiech.engine.ecs.HealthComponent
 import at.smiech.engine.ecs.HitFlashComponent
 import at.smiech.engine.ecs.HitFlashSystem
+import at.smiech.engine.ecs.InterpolationSystem
 import at.smiech.engine.ecs.LifetimeSystem
 import at.smiech.engine.ecs.LightComponent
 import at.smiech.engine.ecs.LightingSystem
@@ -310,6 +311,21 @@ class GameScreen(
 
     /** Frame time not yet spent on a whole tick. */
     private var tickTime = 0f
+
+    /**
+     * Whether this frame's update moved the run on, rather than holding it still: paused, or under
+     * an overlay.
+     */
+    private var advanced = false
+
+    /**
+     * Whether a tick has run since the run last stood still. Until one has, a frame draws
+     * everything where it stands; from then on part of the way between the last tick and the next
+     * (see [World.interpolation]). What was moved while the run stood - orbs placed under the
+     * dialog that bought them - is never drawn sliding there, as the next tick remembers it where
+     * it was put.
+     */
+    private var ticking = false
 
     /** The endless stage's rounds, dealt one after another; null on a stage. */
     private val course: EndlessCourse? =
@@ -623,6 +639,9 @@ class GameScreen(
         game.graphics?.let { g = it }
 
         // The systems, in the order they update and draw.
+        // Ahead of everything that moves a box, so it remembers where each stood before the tick,
+        // which the frames until the next tick draw it part of the way from. It draws nothing.
+        world.addSystem(InterpolationSystem())
         // A sky that changes with the time of day is the back of the picture, so it goes first.
         // Its update lights the obstacles on the same tick, reading the stage clock as the
         // generator left it after the tick before.
@@ -816,7 +835,7 @@ class GameScreen(
             // critical is a reward, not a death the player cannot account for.
             val critical = isPlayer && random.nextFloat() < loadout.criticalChance
 
-            factory.createShot(
+            val shotId = factory.createShot(
                 x = x,
                 y = y,
                 width = width,
@@ -833,11 +852,22 @@ class GameScreen(
                 bounce = if (isPlayer) loadout.shotBounce else 0,
                 size = size,
             )
+            leaveFrom(shotId, transform)
         }
 
         // Once per volley, not per shot: a fan is one pull of the trigger. Enemy guns have a
         // darker, quieter voice, so the player's own gun is still the one they hear.
         sounds.play(if (isPlayer) SoundEffect.SHOT else SoundEffect.ENEMY_SHOT)
+    }
+
+    /**
+     * Starts [spawnId], made this tick off [source] - a shot off its gun, a wake off the bat - from
+     * where [source] is drawn rather than a tick's flight ahead of it; see
+     * [TransformComponent.startFrom].
+     */
+    private fun leaveFrom(spawnId: EntityId, source: TransformComponent?) {
+        if (source == null) return
+        world.getComponent(spawnId, TransformComponent::class)?.startFrom(source)
     }
 
     /**
@@ -860,10 +890,11 @@ class GameScreen(
         val variant = world.getComponent(shooterId, ProjectileStyleComponent::class)?.variant
             ?: PLAYER_SHOT_VARIANT
         val damage = (damageOf(shooterId) * volley.damageFactor).roundToInt().coerceAtLeast(1)
+        val source = world.getComponent(shooterId, TransformComponent::class)
 
         if (volley.pattern == ShotPattern.EMBER) {
             for (angle in volleyAngles(volley, gun, rect)) {
-                factory.createEmber(
+                val emberId = factory.createEmber(
                     rect.centerX,
                     rect.centerY,
                     env.assets.graphics.ember,
@@ -872,6 +903,7 @@ class GameScreen(
                     angle,
                     volley.speed,
                 )
+                leaveFrom(emberId, source)
             }
             sounds.play(SoundEffect.ENEMY_SHOT)
             return
@@ -882,7 +914,7 @@ class GameScreen(
         val y = rect.centerY - shot.height / 2f
 
         for (angle in volleyAngles(volley, gun, rect)) {
-            factory.createShot(
+            val shotId = factory.createShot(
                 x = x,
                 y = y,
                 width = SHOT_FRAME_WIDTH.toFloat(),
@@ -894,6 +926,7 @@ class GameScreen(
                 angleDegrees = angle,
                 speed = volley.speed,
             )
+            leaveFrom(shotId, source)
         }
         // Once per volley, however many shots it holds.
         sounds.play(SoundEffect.ENEMY_SHOT)
@@ -976,10 +1009,11 @@ class GameScreen(
      * where the tail is, since a wake off its belly would seem to come from the health bar.
      */
     private fun shedTrail(emitterId: EntityId) {
-        val rect = world.getComponent(emitterId, TransformComponent::class)?.rect ?: return
+        val source = world.getComponent(emitterId, TransformComponent::class) ?: return
+        val rect = source.rect
         val width = rect.width * TRAIL_SEGMENT_WIDTH_FRACTION
         val height = rect.height * TRAIL_SEGMENT_HEIGHT_FRACTION
-        factory.createTrail(
+        val segmentId = factory.createTrail(
             x = rect.left - width,
             y = rect.centerY + height / 2f,
             width = width,
@@ -989,6 +1023,7 @@ class GameScreen(
             seconds = loadout.wakeSeconds,
             charged = loadout.wakeLevel > 0,
         )
+        leaveFrom(segmentId, source)
     }
 
     /** Resolves one overlapping pair from the collision pass, which reports it in either order. */
@@ -1869,6 +1904,10 @@ class GameScreen(
     }
 
     override fun update(deltaTime: Float) {
+        // Set by whichever way below moves the run on; every other returns with the run held. A run
+        // held last frame waits for a tick before it is drawn between two again.
+        if (!advanced) ticking = false
+        advanced = false
         // Every update, since a host's store can answer a frame or two into the run.
         stick.enabled = env.steeringSettings.touchSteering == TouchSteering.STICK
         stick.radius = env.steeringSettings.stickSensitivity.radius
@@ -1913,11 +1952,13 @@ class GameScreen(
             bannerTime -= deltaTime
         }
 
+        advanced = true
         tickTime += deltaTime
         while (tickTime > tick) {
             tickTime -= tick
             contactClock += tick
             world.update(tick, game.input)
+            ticking = true
             regenerate(tick)
             // After the world, so a kill or a hit in this tick's collisions shows on this tick.
             comboMeter.update(tick, scoring.hitStreak, scoring.multiplier)
@@ -2199,11 +2240,13 @@ class GameScreen(
         if (letterbox > 0f) letterbox =
             (letterbox - deltaTime / LETTERBOX_SECONDS).coerceAtLeast(0f)
 
+        advanced = true
         tickTime += deltaTime
         while (tickTime > tick) {
             tickTime -= tick
             contactClock += tick
             world.update(tick, game.input)
+            ticking = true
             comboMeter.update(tick, scoring.hitStreak, scoring.multiplier)
             // A poisoned bat's venom lifts as the victory plays out.
             poison.update(tick)
@@ -2265,11 +2308,13 @@ class GameScreen(
         val held = interlude.holdsBat
         if (held) game.input?.touchEvents
 
+        advanced = true
         tickTime += deltaTime
         while (tickTime > tick) {
             tickTime -= tick
             contactClock += tick
             world.update(tick, if (held) null else game.input)
+            ticking = true
             if (held) holdBat(interlude)
             comboMeter.update(tick, scoring.hitStreak, scoring.multiplier)
             poison.update(tick)
@@ -2750,6 +2795,12 @@ class GameScreen(
     }
 
     override fun present(deltaTime: Float) {
+        // The share of a tick this frame has run past the last one: what moves is drawn that much
+        // of the way through the last tick's motion, a tick behind the run, and smooth at any
+        // refresh. A run held still is drawn where everything stands. Held at 1 where the loop
+        // dropped the ticks it had banked (a won stage), so nothing is drawn beyond where it stands.
+        world.interpolation =
+            if (advanced && ticking) (tickTime / tick).coerceIn(0f, 1f) else 1f
         g.clear(EngineColors.BLACK)
         // Poisoned, the run swims and is washed green. The HUD drawn over it stays clear to read.
         if (poison.showing) {
