@@ -68,7 +68,7 @@ class PlayerProgressTest {
             cost
         }
 
-        costs.zipWithNext { earlier, later ->
+        costs.zipWithNext().forEach { (earlier, later) ->
             assertEquals(earlier + XP_LEVEL_STEP, later)
         }
     }
@@ -112,7 +112,7 @@ class PlayerProgressTest {
         val byWave = (0..4).map { PlayerProgress.experienceForKill(it) }
 
         assertEquals(XP_PER_KILL, byWave.first())
-        byWave.zipWithNext { earlier, later ->
+        byWave.zipWithNext().forEach { (earlier, later) ->
             assertTrue(later > earlier, "wave payout did not climb: $earlier then $later")
         }
     }

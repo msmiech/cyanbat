@@ -1,5 +1,3 @@
-import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
-
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.androidKotlinMultiplatformLibrary)
@@ -28,7 +26,6 @@ kotlin {
 
     // The browser, for the web app in :web, without its tests, for the reason the engine's build
     // file gives.
-    @OptIn(ExperimentalWasmDsl::class)
     wasmJs {
         browser {
             testTask { enabled = false }
@@ -72,7 +69,6 @@ kotlin {
                 // The menu's own tests work it as a player would, through Compose's test harness,
                 // which draws with Skia's native library for the machine the tests run on.
                 implementation(libs.jetbrains.compose.ui.test.junit4)
-                implementation(compose.desktop.currentOs)
             }
         }
     }

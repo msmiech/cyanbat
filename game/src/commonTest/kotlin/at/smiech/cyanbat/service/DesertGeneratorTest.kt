@@ -284,7 +284,7 @@ class DesertGeneratorTest {
                 rectOf(it).centerY - rectOf(head).centerY
             )
         }
-        chain.zipWithNext { front, back ->
+        chain.zipWithNext().forEach { (front, back) ->
             val gap = hypot(
                 rectOf(front).centerX - rectOf(back).centerX,
                 rectOf(front).centerY - rectOf(back).centerY

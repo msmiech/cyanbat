@@ -51,12 +51,16 @@ dependencies {
     // its mode changes, so the desktop keeps them itself rather than leaving them to the window.
     implementation(libs.jetbrains.lifecycle.viewmodel.compose)
     testImplementation(libs.kotlin.test.junit)
-    implementation(compose.desktop.currentOs)
+    // Compose for the window. Its ui brings Skia's natives for every desktop system, and the
+    // installers keep only their own system's.
+    implementation(libs.jetbrains.compose.runtime)
+    implementation(libs.jetbrains.compose.ui)
+    implementation(libs.jetbrains.compose.foundation)
     implementation(libs.kotlinx.coroutines.core)
     // Provides Dispatchers.Main on the JVM, backed by the Swing event queue.
     implementation(libs.kotlinx.coroutines.swing)
     // Reads game controllers, which the JDK and Compose have no way to, through SDL 3, with the
-    // natives for the machine building it, as compose.desktop.currentOs picks Skia's.
+    // natives for the machine building it; see lwjglNatives.
     implementation(libs.lwjgl)
     implementation(libs.lwjgl.sdl)
     runtimeOnly(variantOf(libs.lwjgl) { classifier(lwjglNatives) })

@@ -59,7 +59,7 @@ class DifficultyTest {
     /** Each step down sends fewer enemies and makes more of the bat, in every respect at once. */
     @Test
     fun `every easier difficulty is easier in every way than the one above it`() {
-        Difficulty.entries.zipWithNext { easier, harder ->
+        Difficulty.entries.zipWithNext().forEach { (easier, harder) ->
             assertTrue(easier.enemyDensity < harder.enemyDensity, "$easier is no sparser")
             assertTrue(easier.experienceFactor > harder.experienceFactor, "$easier pays no more")
             val easierBat = PlayerLoadout(easier)

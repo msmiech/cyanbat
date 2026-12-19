@@ -42,7 +42,7 @@ class StageProgressionTest {
     fun `health damage and speed all climb wave over wave`() {
         val waves = (0 until BOSS_WAVE).map { stage1.waveAt(it * MINUTE) }
 
-        waves.zipWithNext { earlier, later ->
+        waves.zipWithNext().forEach { (earlier, later) ->
             assertTrue(
                 later.hitPoints > earlier.hitPoints,
                 "health did not climb into wave ${later.index}"
@@ -62,7 +62,7 @@ class StageProgressionTest {
     fun `enemies arrive closer together as the stage goes on`() {
         val intervals = (0..BOSS_WAVE).map { stage1.spawnIntervalAt(it * MINUTE) }
 
-        intervals.zipWithNext { earlier, later ->
+        intervals.zipWithNext().forEach { (earlier, later) ->
             assertTrue(later < earlier, "the gap did not tighten: $earlier then $later")
         }
     }
@@ -133,7 +133,7 @@ class StageProgressionTest {
     fun `consecutive waves draw from different enemy mixes`() {
         val mixes = (0 until BOSS_WAVE).map { stage1.waveAt(it * MINUTE).enemyTypes }
 
-        mixes.zipWithNext { earlier, later ->
+        mixes.zipWithNext().forEach { (earlier, later) ->
             assertNotEquals(earlier, later, "two waves in a row spawned the same mix: $earlier")
         }
     }

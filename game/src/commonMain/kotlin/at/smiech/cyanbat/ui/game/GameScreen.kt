@@ -1350,7 +1350,13 @@ class GameScreen(
         }
 
         // Never smaller than the art: only something bigger than an ordinary enemy scales it up.
-        spawn(rect.centerX, rect.centerY, pixmap, (rect.height / pixmap.height).coerceAtLeast(1f))
+        // What is left behind plays out and goes by itself, so its id is not kept.
+        val _ = spawn(
+            rect.centerX,
+            rect.centerY,
+            pixmap,
+            (rect.height / pixmap.height).coerceAtLeast(1f)
+        )
 
         // Silent once the stage is won, or in the interlude before a second boss: the boss's blast,
         // played as it fell, covers everything going up with it; see [wreckBoss].
