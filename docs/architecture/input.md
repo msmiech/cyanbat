@@ -34,7 +34,7 @@ and the list of these files.
   thread every few milliseconds and heard only while the window has focus, since SDL reads a pad
   whatever window is in front. SDL 3 rather than Jamepad's SDL 2, whose Windows build has no HIDAPI
   drivers, without which a DualSense cannot rumble. The build takes LWJGL's natives for the system
-  it runs on (`lwjglNatives`), as Compose's `currentOs` does Skia's, and LWJGL is told to reach
+  it runs on (`lwjglNatives`), as packaging keeps only its Skia natives, and LWJGL is told to reach
   native memory through FFM rather than `sun.misc.Unsafe`, which Java 25 warns of. Every connected
   pad counts, merged. `PadRouter` turns each poll into the run's controls, or in the menu, which
   reads nothing but keys, into the keys a keyboard would press: arrows that repeat while held, Enter

@@ -300,7 +300,7 @@ class LagoonGeneratorTest {
             gap(chain[0], chain[1]) <= NAGA_FRAME / 2f,
             "its neck came away from its head: ${gap(chain[0], chain[1])}"
         )
-        chain.drop(1).zipWithNext { front, back ->
+        chain.drop(1).zipWithNext().forEach { (front, back) ->
             assertTrue(
                 gap(front, back) <= NAGA_SPACING_MOST + 1f,
                 "two parts came apart: ${gap(front, back)}"
@@ -557,7 +557,7 @@ class LagoonGeneratorTest {
                 )!!.baseSrcX >= 6 * SKY_VIPER_FRAME
             }
             .sortedBy { rectOf(it).centerX }
-        chain.zipWithNext { front, back ->
+        chain.zipWithNext().forEach { (front, back) ->
             assertTrue(
                 gapBetween(front, back) <= SKY_VIPER_NECK_BACK + 1f,
                 "two parts came apart: ${gapBetween(front, back)}"

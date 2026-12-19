@@ -1,5 +1,3 @@
-import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
-
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.androidKotlinMultiplatformLibrary)
@@ -39,7 +37,6 @@ kotlin {
      * run them, and compiling for the browser already holds commonMain to what Kotlin/Wasm
      * supports. The root build file turns off what they would be built with.
      */
-    @OptIn(ExperimentalWasmDsl::class)
     wasmJs {
         browser {
             testTask { enabled = false }
@@ -58,14 +55,6 @@ kotlin {
         commonTest {
             dependencies {
                 implementation(libs.kotlin.test)
-            }
-        }
-        jvmTest {
-            dependencies {
-                // Skia's native library for the machine the tests run on, which the renderer's
-                // tests draw with. The engine itself needs only Compose's API; the desktop app
-                // brings the natives it runs with.
-                implementation(compose.desktop.currentOs)
             }
         }
         wasmJsMain {

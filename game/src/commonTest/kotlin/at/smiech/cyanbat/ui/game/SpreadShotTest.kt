@@ -31,7 +31,7 @@ class SpreadShotTest {
             val angles = spreadAngles(shots)
             assertEquals(shots, angles.size)
             assertEquals(0f, angles.sum(), "$shots shots")
-            angles.zipWithNext { above, below ->
+            angles.zipWithNext().forEach { (above, below) ->
                 assertEquals(STEP, below - above, "$shots shots")
             }
         }

@@ -2,6 +2,7 @@ package at.smiech.engine.ecs
 
 import at.smiech.engine.Graphics
 import at.smiech.engine.Input
+import kotlin.jvm.JvmField
 import kotlin.reflect.KClass
 
 /**
@@ -44,7 +45,12 @@ class ComponentMapper<T : Component> internal constructor(
     private val world: World,
     private val typeId: Int
 ) {
-    /** Bit this type occupies in an entity signature. Query masks are built from these. */
+    /**
+     * Bit this type occupies in an entity signature. Query masks are built from these. Published
+     * for [World.forEach], which is inlined into the systems that call it.
+     */
+    @PublishedApi
+    @JvmField
     internal val bit: Long = 1L shl typeId
 
     /** The entity's component of this type, or null if it has none. */
@@ -76,14 +82,25 @@ class World {
 
     private var capacity = INITIAL_ENTITY_CAPACITY
 
+    // The signatures and the live list are published, and plain fields on the JVM, for [forEach]:
+    // it is inlined into the systems that call it, so its loop reads them from outside the class.
+    // Nothing else outside the world touches them.
+
     /** Bitmask of the component types an entity carries, indexed by id. */
-    private var signatures = LongArray(capacity)
+    @PublishedApi
+    @JvmField
+    internal var signatures = LongArray(capacity)
     private var isAlive = BooleanArray(capacity)
     private var isPendingRemoval = BooleanArray(capacity)
 
     /** Live entity ids in creation order - the iteration order every query inherits. */
-    private var live = IntArray(capacity)
-    private var liveCount = 0
+    @PublishedApi
+    @JvmField
+    internal var live = IntArray(capacity)
+
+    @PublishedApi
+    @JvmField
+    internal var liveCount = 0
 
     private var freeIds = IntArray(capacity)
     private var freeCount = 0
@@ -227,21 +244,24 @@ class World {
      * The live set is sampled up front, so entities spawned inside [action] wait for the next pass,
      * as with [query]. Entities removed inside it are still visited, because removal only lands at
      * the end of the update.
+     *
+     * Inline, so a pass allocates nothing: a lambda handed to an ordinary function is an object, as
+     * is each local variable it changes, and every id passed to it is boxed.
      */
-    fun forEach(a: ComponentMapper<*>, action: (EntityId) -> Unit) =
+    inline fun forEach(a: ComponentMapper<*>, action: (EntityId) -> Unit) =
         forEachMatching(a.bit, action)
 
-    fun forEach(a: ComponentMapper<*>, b: ComponentMapper<*>, action: (EntityId) -> Unit) =
+    inline fun forEach(a: ComponentMapper<*>, b: ComponentMapper<*>, action: (EntityId) -> Unit) =
         forEachMatching(a.bit or b.bit, action)
 
-    fun forEach(
+    inline fun forEach(
         a: ComponentMapper<*>,
         b: ComponentMapper<*>,
         c: ComponentMapper<*>,
         action: (EntityId) -> Unit
     ) = forEachMatching(a.bit or b.bit or c.bit, action)
 
-    fun forEach(
+    inline fun forEach(
         a: ComponentMapper<*>,
         b: ComponentMapper<*>,
         c: ComponentMapper<*>,
@@ -260,7 +280,8 @@ class World {
         return found
     }
 
-    private inline fun forEachMatching(mask: Long, action: (EntityId) -> Unit) {
+    @PublishedApi
+    internal inline fun forEachMatching(mask: Long, action: (EntityId) -> Unit) {
         val sampled = liveCount
         for (i in 0 until sampled) {
             val id = live[i]

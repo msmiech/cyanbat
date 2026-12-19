@@ -12,7 +12,6 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -68,7 +67,6 @@ import org.jetbrains.skia.ImageInfo
  * pictures and the sounds a run is built from meanwhile ([WebAssets]); starting a run waits for
  * them if they are not in yet.
  */
-@OptIn(ExperimentalComposeUiApi::class)
 fun main() {
     val assets = WebAssets()
     val preloaded = MainScope().async {

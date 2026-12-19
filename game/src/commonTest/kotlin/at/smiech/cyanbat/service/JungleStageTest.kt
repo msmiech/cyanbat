@@ -51,7 +51,7 @@ class JungleStageTest {
 
     @Test
     fun `no two jungle waves in a row send the same mix`() {
-        waves(jungle).map { it.enemyTypes }.zipWithNext { earlier, later ->
+        waves(jungle).map { it.enemyTypes }.zipWithNext().forEach { (earlier, later) ->
             assertNotEquals(earlier, later)
         }
     }
@@ -101,7 +101,7 @@ class JungleStageTest {
     fun `shields and guns ramp in over the stage and never back off`() {
         val jungleWaves = waves(jungle)
 
-        jungleWaves.zipWithNext { earlier, later ->
+        jungleWaves.zipWithNext().forEach { (earlier, later) ->
             assertTrue(
                 later.shieldChance >= earlier.shieldChance,
                 "shields backed off into wave ${later.index}"

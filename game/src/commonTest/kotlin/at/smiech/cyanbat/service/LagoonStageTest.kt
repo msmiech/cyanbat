@@ -60,7 +60,7 @@ class LagoonStageTest {
     @Test
     fun `no two lagoon waves in a row send the same mix`() {
         waves(lagoon).map { it.enemyTypes }
-            .zipWithNext { earlier, later -> assertNotEquals(earlier, later) }
+            .zipWithNext().forEach { (earlier, later) -> assertNotEquals(earlier, later) }
     }
 
     /** The hardest stage in the game, wave for wave. */
@@ -83,7 +83,7 @@ class LagoonStageTest {
     fun `shields and guns ramp in over the stage and never back off`() {
         val lagoonWaves = waves(lagoon)
 
-        lagoonWaves.zipWithNext { earlier, later ->
+        lagoonWaves.zipWithNext().forEach { (earlier, later) ->
             assertTrue(
                 later.shieldChance >= earlier.shieldChance,
                 "shields backed off into wave ${later.index}"

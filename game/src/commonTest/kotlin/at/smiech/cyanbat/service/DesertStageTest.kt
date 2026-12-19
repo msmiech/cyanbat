@@ -49,7 +49,7 @@ class DesertStageTest {
     @Test
     fun `no two desert waves in a row send the same mix`() {
         waves(desert).map { it.enemyTypes }
-            .zipWithNext { earlier, later -> assertNotEquals(earlier, later) }
+            .zipWithNext().forEach { (earlier, later) -> assertNotEquals(earlier, later) }
     }
 
     @Test
@@ -69,7 +69,7 @@ class DesertStageTest {
     fun `shields and guns ramp in over the stage and never back off`() {
         val desertWaves = waves(desert)
 
-        desertWaves.zipWithNext { earlier, later ->
+        desertWaves.zipWithNext().forEach { (earlier, later) ->
             assertTrue(
                 later.shieldChance >= earlier.shieldChance,
                 "shields backed off into wave ${later.index}"

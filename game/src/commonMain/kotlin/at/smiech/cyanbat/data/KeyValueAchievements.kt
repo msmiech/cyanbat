@@ -76,7 +76,7 @@ class KeyValueAchievementStore(
         if (screenshot == null) return
         scope.launch {
             // An achievement whose picture could not be made is still earned, only without it.
-            runCatching { screenshots.write(picture, screenshot.encodePng()) }
+            val _ = runCatching { screenshots.write(picture, screenshot.encodePng()) }
         }
     }
 
