@@ -1,0 +1,31 @@
+# CyanBat's baseline profile: the game's own code, for ART to compile ahead of time.
+#
+# The APK is installed from GitHub releases and F-Droid rather than Google Play, so it never gets a
+# cloud profile, and until a device has watched the game run for a while ART interprets and
+# JIT-compiles it frame by frame. The libraries bring profiles of their own - Compose, DataStore,
+# coroutines - which AGP merges with this one into assets/dexopt/baseline.prof; this file adds the
+# code they cannot know about. profileinstaller, already in the APK through Compose, writes the
+# profile out on the first launch, and the device's next background dexopt compiles it.
+#
+# The rules name whole packages rather than single methods. Nearly all of this code runs in every
+# run: each system and component every tick, each drawing primitive every frame, and the rest as
+# the run reaches it - a boss's brain, a stage's scenery. A list of methods would quietly stop
+# matching as they are renamed, while a package keeps matching. AGP expands the wildcards against
+# the code before R8 shrinks it, and R8 carries the rules over to the names it gives.
+#
+# Flags: H compiles the method ahead of time, S and P mark it as used during and after startup.
+# An L line with no method puts the classes in the app image, so a run does not load each one as
+# it first meets it.
+
+# The engine: the ECS and its systems, GameLoop, ComposeGraphics and the rest of the drawing, the
+# raster and dither work behind it, input, and the music mixer and its ADPCM decoder.
+HSPLat/smiech/engine/**->**(**)**
+Lat/smiech/engine/**;
+
+# The game: GameScreen and the run's overlays (ui/game), its systems and components (ecs), the
+# generators, brains and stage progression (service), scenery and the sky's day (scenery), the
+# music director, assets and text (resource), the bat's progress and power-ups (progress), and the
+# score. Also the menu, which every launch opens first, and the Android activities and DataStore
+# stores that host the two.
+HSPLat/smiech/cyanbat/**->**(**)**
+Lat/smiech/cyanbat/**;
