@@ -80,21 +80,27 @@ by night only: its ambient and its lights' strength and reach are set as the day
   flares wider than the shot's own light, elites, the cave's boss) and what throws shadows
   (`OccluderComponent`: obstacles and creatures) is set in `EntityFactory`, and only when its `lit`
   is set. The numbers are under "The dark" in `CyanBatConstants`.
-- The light is worked out on the tick into a `Lighting` and drawn on the frame by
-  `Graphics.drawLighting`. `ComposeGraphics` turns it into a picture on the CPU, a pixel of it to
-  each 2x2 cell of frame pixels (`LIGHT_CELL`): each light a cached sprite of banded rings in its
-  color (`Lighting.rings`, laid down with `Raster.oval`), laid over the dark with its shadows erased
-  from a scratch copy first. The frame takes that picture in one GPU draw, multiplied (`Modulate`),
-  with a little of it added back as `glow`. A light no tick has changed (`Lighting.version`) is not
-  drawn again.
+- The light is worked out into a `Lighting` where the frame draws everything, part of the way
+  between two ticks (see Between ticks under The frame and its timing), so a light keeps to its
+  bearer and a glint to its sprite, and drawn by `Graphics.drawLighting`. It is worked out again
+  after a tick and for every frame drawn at another point between two, which while the run moves is
+  every frame. `ComposeGraphics` turns it into a picture on the CPU, a pixel of it to each 2x2 cell
+  of frame pixels (`LIGHT_CELL`): each light a cached sprite of banded rings in its color
+  (`Lighting.rings`, laid down with `Raster.oval`), laid over the dark with its shadows erased from a
+  scratch copy first. The frame takes that picture in one GPU draw, multiplied (`Modulate`), with a
+  little of it added back as `glow`. A light no frame has moved (`Lighting.version`), a paused
+  run's, is not drawn again.
 - It is built for old phones, and measured on the emulator before and after: the light costs the UI
-  thread about 0.2 ms a frame. Keep it that way. On the CPU only plain copies (`Src`) and `SrcOver`
-  are fast in Skia - adding light (`Plus`) or tinting it as it is drawn costs several times as much
-  a pixel - which is why lights are laid over rather than added, and why each color of light is its
-  own cached sprite. The first light, the bat's, lands on nothing but the dark, so it is copied down
-  whole with the dark already in it and its shadows painted on in the dark's color (`layFirst`),
-  which comes out the same pixel for pixel. Half the frame's resolution is a quarter of the pixels
-  to fill, light and upload every tick; the cost is a shadow's edge stepping two pixels at a time.
+  thread about 0.2 ms a frame. Keep it that way. Following the frame, it is built on every frame the
+  run moves, where once it was built only on frames after a tick (88% of them at 60 Hz, 44% at 120
+  Hz): never more than once a frame, so no dearer a frame, but that much more of it a second. On the
+  CPU only plain copies (`Src`) and `SrcOver` are fast in Skia - adding light (`Plus`) or tinting it
+  as it is drawn costs several times as much a pixel - which is why lights are laid over rather than
+  added, and why each color of light is its own cached sprite. The first light, the bat's, lands on
+  nothing but the dark, so it is copied down whole with the dark already in it and its shadows
+  painted on in the dark's color (`layFirst`), which comes out the same pixel for pixel. Half the
+  frame's resolution is a quarter of the pixels to fill, light and upload each time; the cost is a
+  shadow's edge stepping two pixels at a time.
 - A shadow is cast from the convex hull of the sprite's current frame (`Silhouettes`), out from its
   far side, so whatever throws one stays lit, and a creature's shadow beats its wings. Every light
   throws them, the shots' included; a light inside an outline (an elite's glow) throws none from it.
@@ -145,6 +151,38 @@ Never pace gameplay with the wall clock or a coroutine: a paused game has to be 
 Android the loop marks each frame's `Screen.update` and `Screen.present` in the system trace
 (`FrameTrace`), and the activity marks the frame's drawing (`Frame.draw`), so a Perfetto or Android
 Studio trace shows what a slow frame spent its time on.
+
+**Between ticks.** The ticks come 52.6 times a second, which no screen's refresh divides into: drawn
+as the ticks left it, the run repeated a picture about seven times a second at 60 Hz and went two
+frames and three by turns at 120 Hz. So a frame is drawn part of the way between two ticks, by
+`World.interpolation`, the share of a tick the frame has run past the last one, which
+`GameScreen.present` sets. The run is drawn a tick behind where it stands, and only drawn so:
+collisions, spawns and every rule read `TransformComponent.rect`, and nothing of the simulation
+changed with it.
+
+- `InterpolationSystem`, first in `GameScreen`'s order, remembers each box's corner before the tick
+  moves it. Whatever draws at a box adds its `drawOffsetX` and `drawOffsetY` at the frame's
+  interpolation and then rounds to the pixel as it always has, so a sprite and its bar, bubble,
+  halo, sparks, light, shadow, glints and weather marks move on the grid together: `RenderSystem`,
+  `HealthBarSystem`, `ShieldSystem`, `AuraSystem`, `TrailSystem`, `FloatingTextSystem`,
+  `LightingSystem` and the `WeatherSystem`'s marks. A new system that draws at a box does the same,
+  or what it draws trembles against the rest.
+- Something made since the last tick is drawn where it is, a recycled id included, since a new
+  component remembers nothing. A box moved further in a tick than anything flies (32 frame pixels;
+  the fastest flies 8) is drawn where it landed, not slid across the frame. A shot or a wake segment
+  made off something that moves starts from where that is drawn (`TransformComponent.startFrom`), or
+  it would leave a tick's flight ahead of its gun, or show over the bat's back.
+- The scrolling ground is drawn the same share of a tick short of where the tick scrolled it
+  (`SkySystem.drawGround`, `EndlessScenerySystem.drawnScroll`), so what stands on it keeps its
+  footing. The endless land keeps a chunk until it is a column past the frame's left edge, which is
+  as far back as the frame ever draws it.
+- A run held still - paused, or under the level-up dialog or "stage complete" - is drawn at 1, where
+  everything stands, and so is the run that carries on, until a tick has moved it on. What was moved
+  in between, outside a tick (the orbs a pick places under its dialog), the next tick remembers
+  where it was put, so it is never slid there. At 1 everything is drawn just as it was before there
+  was interpolation, and so it is in a world nobody sets it on, as in the tests.
+- Still drawn as the tick leaves it: the weather's particles, the frost beam, a sprite's turn, the
+  sky's meteor, stars, sun and moon. The bat follows a finger a tick later than it did.
 
 **The frame's shape is part of the game design.** It is 16:9, 640x360 - `FRAME_BUFFER_WIDTH` and
 `FRAME_BUFFER_HEIGHT` in `:game`, which both hosts and the recorder hand the engine - and spawn

@@ -12,6 +12,34 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 
+/**
+ * Remembers where every box stands before the tick moves it, so the frames drawn until the next
+ * tick can draw each one part of the way from there to where the tick leaves it, by
+ * [World.interpolation]. The ticks come 52.6 times a second, which no screen's refresh divides
+ * into: drawn as the ticks leave it, motion repeats a picture every so often at 60 Hz and goes
+ * two frames and three by turns at 120 Hz.
+ *
+ * Add it first, ahead of everything that moves a box. It is for the eye alone: collisions, spawns
+ * and every rule read [TransformComponent.rect], which it never touches. Every system that draws
+ * at a box adds the box's [TransformComponent.drawOffsetX] and [TransformComponent.drawOffsetY]
+ * before it rounds to the pixel, so all of it moves on the grid together.
+ *
+ * Only a tick's own motion is drawn part of the way. Something moved between two ticks, while the
+ * run stood still under an overlay, is remembered where it was put by the next tick; until that
+ * tick the screen draws at an [World.interpolation] of 1, where everything stands.
+ */
+class InterpolationSystem : GameSystem() {
+    private lateinit var transforms: ComponentMapper<TransformComponent>
+
+    override fun onAttach(world: World) {
+        transforms = world.mapper(TransformComponent::class)
+    }
+
+    override fun update(world: World, deltaTime: Float, input: Input?) {
+        world.forEach(transforms) { id -> transforms.require(id).remember() }
+    }
+}
+
 /** Moves entities by their velocity each tick, slowed by a [PaceComponent] where there is one. */
 class MovementSystem : GameSystem() {
     private lateinit var transforms: ComponentMapper<TransformComponent>
@@ -538,15 +566,19 @@ class ShieldSystem : GameSystem() {
     }
 
     override fun draw(world: World, graphics: Graphics) {
+        val interpolation = world.interpolation
         world.forEach(transforms, shields) { id ->
             val shield = shields.require(id)
-            val rect = transforms.require(id).rect
+            val transform = transforms.require(id)
+            val rect = transform.rect
             val radius = maxOf(rect.width, rect.height) / 2f + PADDING
+            val centerX = rect.centerX + transform.drawOffsetX(interpolation)
+            val centerY = rect.centerY + transform.drawOffsetY(interpolation)
 
             if (shield.isUp) {
                 val size = (radius * 2f).roundToInt()
-                val left = (rect.centerX - radius).roundToInt()
-                val top = (rect.centerY - radius).roundToInt()
+                val left = (centerX - radius).roundToInt()
+                val top = (centerY - radius).roundToInt()
                 // Faint inside, so the enemy stays readable; the rim shows the strength, fading as
                 // the bubble wears down; a hit flares both.
                 graphics.drawOval(
@@ -577,7 +609,7 @@ class ShieldSystem : GameSystem() {
                 val grown = radius * (1f + progress * POP_GROWTH)
                 val size = (grown * 2f).roundToInt()
                 graphics.drawOvalOutline(
-                    (rect.centerX - grown).roundToInt(), (rect.centerY - grown).roundToInt(),
+                    (centerX - grown).roundToInt(), (centerY - grown).roundToInt(),
                     size, size,
                     EngineColors.withAlpha(shield.color, 1f - progress),
                 )
@@ -748,13 +780,14 @@ class RenderSystem(private val layers: IntRange = Int.MIN_VALUE..Int.MAX_VALUE) 
         // Sorting only the filled prefix keeps stale entries from earlier, busier frames out.
         order.sort(0, count)
 
+        val interpolation = world.interpolation
         for (i in 0 until count) {
             val id = ids[(order[i] and 0xFFFFFFFFL).toInt()]
             val transform = transforms.require(id)
             val sprite = sprites.require(id)
 
-            val left = transform.rect.left.toInt()
-            val top = transform.rect.top.toInt()
+            val left = (transform.rect.left + transform.drawOffsetX(interpolation)).toInt()
+            val top = (transform.rect.top + transform.drawOffsetY(interpolation)).toInt()
             val dstWidth = (sprite.srcWidth * sprite.scale).roundToInt()
             val dstHeight = (sprite.srcHeight * sprite.scale).roundToInt()
             val coverage = dithers[id]?.coverage ?: 1f
@@ -1082,19 +1115,24 @@ class HealthBarSystem(private val worldHeight: Int) : GameSystem() {
     }
 
     override fun draw(world: World, graphics: Graphics) {
+        val interpolation = world.interpolation
         world.forEach(transforms, healths, bars) { id ->
             val bar = bars.require(id)
             val pinned = bar.pinnedTo
-            val rect = pinned ?: transforms.require(id).rect
+            val transform = transforms.require(id)
+            val rect = pinned ?: transform.rect
             val height = (pinned?.height ?: bar.height).toInt()
             val width = rect.width.toInt()
             if (width <= 0 || height <= 0) return@forEach
 
-            val x = rect.left.toInt()
+            // A pinned bar stays where it is pinned; one under its entity goes where it is drawn.
+            val x = (rect.left + if (pinned == null) transform.drawOffsetX(interpolation) else 0f)
+                .toInt()
             val y = if (pinned != null) {
                 pinned.top.toInt()
             } else {
-                (rect.bottom + bar.offsetY).toInt().coerceAtMost(worldHeight - height)
+                (rect.bottom + transform.drawOffsetY(interpolation) + bar.offsetY).toInt()
+                    .coerceAtMost(worldHeight - height)
             }
 
             graphics.drawRect(x, y, width, height, bar.emptyColor)
@@ -1126,16 +1164,18 @@ class FloatingTextSystem : GameSystem() {
     }
 
     override fun draw(world: World, graphics: Graphics) {
+        val interpolation = world.interpolation
         world.forEach(transforms, texts) { id ->
             val text = texts.require(id)
-            val rect = transforms.require(id).rect
+            val transform = transforms.require(id)
+            val rect = transform.rect
             // Linear on purpose: a damage number is read in the first instant, and a fade that
             // lingered near full alpha would leave it cluttering the screen.
             val alpha = 1f - (text.elapsed / text.duration).coerceIn(0f, 1f)
             graphics.drawOutlinedString(
                 text.text,
-                rect.left.toInt(),
-                rect.top.toInt(),
+                (rect.left + transform.drawOffsetX(interpolation)).toInt(),
+                (rect.top + transform.drawOffsetY(interpolation)).toInt(),
                 text.fontSize,
                 EngineColors.withAlpha(text.color, alpha),
                 EngineColors.withAlpha(text.outlineColor, alpha),
@@ -1190,21 +1230,25 @@ class TrailSystem(private val onEmit: (EntityId) -> Unit) : GameSystem() {
     }
 
     override fun draw(world: World, graphics: Graphics) {
+        val interpolation = world.interpolation
         world.forEach(transforms, trails) { id ->
             val trail = trails.require(id)
-            val rect = transforms.require(id).rect
+            val transform = transforms.require(id)
+            val rect = transform.rect
             val progress = (trail.elapsed / trail.duration).coerceIn(0f, 1f)
 
             val scale = 1f - progress * (1f - trail.minScale)
             val width = (rect.width * scale).roundToInt()
             val height = (rect.height * scale).roundToInt()
             if (width <= 0 || height <= 0) return@forEach
+            val centerX = rect.centerX + transform.drawOffsetX(interpolation)
+            val centerY = rect.centerY + transform.drawOffsetY(interpolation)
 
             // About the center: a segment shrinking from one corner would drift off
             // the wake's line.
             graphics.drawRect(
-                (rect.centerX - width / 2f).roundToInt(),
-                (rect.centerY - height / 2f).roundToInt(),
+                (centerX - width / 2f).roundToInt(),
+                (centerY - height / 2f).roundToInt(),
                 width,
                 height,
                 EngineColors.withAlpha(trail.color, 1f - progress),
@@ -1214,8 +1258,8 @@ class TrailSystem(private val onEmit: (EntityId) -> Unit) : GameSystem() {
             val coreHeight = height / 2
             if (trail.coreColor ushr 24 == 0 || coreHeight <= 0) return@forEach
             graphics.drawRect(
-                (rect.centerX - width / 2f).roundToInt(),
-                (rect.centerY - coreHeight / 2f).roundToInt(),
+                (centerX - width / 2f).roundToInt(),
+                (centerY - coreHeight / 2f).roundToInt(),
                 width,
                 coreHeight,
                 EngineColors.scaleAlpha(trail.coreColor, 1f - progress),

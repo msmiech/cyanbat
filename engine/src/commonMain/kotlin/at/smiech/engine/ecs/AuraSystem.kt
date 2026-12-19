@@ -54,23 +54,27 @@ class AuraSystem(private val layer: Layer) : GameSystem() {
     }
 
     override fun draw(world: World, graphics: Graphics) {
+        val interpolation = world.interpolation
         world.forEach(transforms, auras) { id ->
             val aura = auras.require(id)
             if (aura.intensity <= 0f && aura.tier <= 0) return@forEach
             // A dead entity stops glowing, as it stops shooting and trailing.
             if (healths[id]?.alive == false) return@forEach
 
-            val rect = transforms.require(id).rect
+            val transform = transforms.require(id)
+            val rect = transform.rect
             val radiusX =
                 rect.width * (HALO_BASE_X + HALO_GROWTH_X * aura.intensity) * swellOf(aura)
             val radiusY =
                 rect.height * (HALO_BASE_Y + HALO_GROWTH_Y * aura.intensity) * swellOf(aura)
+            val centerX = rect.centerX + transform.drawOffsetX(interpolation)
+            val centerY = rect.centerY + transform.drawOffsetY(interpolation)
 
             when (layer) {
-                Layer.HALO -> drawHalo(graphics, aura, rect.centerX, rect.centerY, radiusX, radiusY)
+                Layer.HALO -> drawHalo(graphics, aura, centerX, centerY, radiusX, radiusY)
                 Layer.ARCS -> {
-                    drawSparks(graphics, aura, rect.centerX, rect.centerY, radiusX, radiusY)
-                    drawBolts(graphics, aura, rect.centerX, rect.centerY, radiusX, radiusY)
+                    drawSparks(graphics, aura, centerX, centerY, radiusX, radiusY)
+                    drawBolts(graphics, aura, centerX, centerY, radiusX, radiusY)
                 }
             }
         }

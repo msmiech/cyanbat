@@ -190,7 +190,9 @@ class EndlessScenery(
     private fun fill(band: Band, all: Boolean) {
         val queue = chunks[band.ordinal]
         val left = scroll[band.ordinal]
-        while (queue.isNotEmpty() && queue.first().left + EndlessLand.CHUNK <= floor(left).toInt()) {
+        // Kept a column past the frame's edge: a frame drawn between two ticks draws the land up to
+        // a tick's scroll short of where it stands, which for every band is a pixel at most.
+        while (queue.isNotEmpty() && queue.first().left + EndlessLand.CHUNK < floor(left).toInt()) {
             queue.removeFirst().sheet.dispose()
         }
         while (nextLeft[band.ordinal] < left + frameWidth + EndlessLand.CHUNK) {

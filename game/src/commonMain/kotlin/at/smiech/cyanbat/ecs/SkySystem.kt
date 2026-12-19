@@ -173,7 +173,7 @@ class SkySystem(
         drawMeteor(graphics)
         drawMoon(graphics)
         drawSun(graphics)
-        drawGround(graphics)
+        drawGround(graphics, world.interpolation)
     }
 
     private fun paintBands() {
@@ -385,8 +385,12 @@ class SkySystem(
      * `ComposeGraphics.drawPixmap`), so each span asks for a column more than it covers, and the
      * next starts on the last column actually painted. At the wrap that skips the strip's last
      * column, which on a periodic strip is invisible.
+     *
+     * Each layer is drawn short of where the last tick scrolled it by the share of the next tick
+     * the frame has yet to reach (see [World.interpolation]), as every sprite is, so what stands
+     * on the ground keeps its footing between ticks.
      */
-    private fun drawGround(graphics: Graphics) {
+    private fun drawGround(graphics: Graphics, interpolation: Float) {
         val below = day.keyframeBelow(position)
         val above = day.keyframeAbove(position)
         val blend = day.keyframeBlend(position)
@@ -394,9 +398,15 @@ class SkySystem(
         for (i in backdrop.layers.indices) {
             val layer = backdrop.layers[i]
             val rowHeight = layer.sheet.height / rows
-            var srcX = scrolled[i].toInt()
-            var dstX = 0
+            var drawnScroll = scrolled[i] - layer.speed * (1f - interpolation)
             var stretchHere = stretch[i]
+            // Back across a wrap the tick made, into the stretch before, which is as wide.
+            if (drawnScroll < 0f) {
+                drawnScroll += layer.sheet.width
+                stretchHere--
+            }
+            var srcX = drawnScroll.toInt()
+            var dstX = 0
             while (dstX < frameWidth) {
                 val sheet = sheetFor(i, stretchHere)
                 val span = minOf(sheet.width - srcX, frameWidth - dstX + 1)

@@ -27,9 +27,11 @@ import kotlin.math.sqrt
  * outline's shadow is a few dozen points. It also ages fading lights and removes those that go with
  * their light.
  *
- * The light is computed per tick and drawn per frame. A frame with no tick since the last (paused,
- * or the second of two frames on a fast screen) reuses it, and [Graphics.drawLighting] recognizes
- * it by its version and does not render it again.
+ * The light is worked out where the frame draws everything, part of the way between two ticks by
+ * [World.interpolation], so a light stays on its bearer and a glint on its sprite: again after
+ * every tick, and again for every frame drawn at another point between two. A frame drawn at the
+ * same point as the last (a paused run) reuses it, and [Graphics.drawLighting] recognizes it by
+ * its version and does not render it again.
  *
  * The dark can change as the run goes on, for a stage whose nights fall and lift: set [ambient] and
  * [strength], and [range] with them, between ticks. At [DAYLIGHT] there is no dark, and nothing is
@@ -89,6 +91,9 @@ class LightingSystem(
     /** Set by every tick and cleared once the light has been recomputed. */
     private var stale = true
 
+    /** The [World.interpolation] the light was last worked out at. */
+    private var litAt = Float.NaN
+
     /** This tick's occluders, the first [occluderCount] of them; reused across ticks. */
     private val standing = ArrayList<Occluder>()
     private var occluderCount = 0
@@ -116,29 +121,32 @@ class LightingSystem(
     override fun draw(world: World, graphics: Graphics) {
         // Full daylight: nothing is dark, so there is nothing to light.
         if (ambient or OPAQUE == DAYLIGHT) return
-        if (stale) {
-            light(world)
+        val interpolation = world.interpolation
+        if (stale || interpolation != litAt) {
+            light(world, interpolation)
             stale = false
+            litAt = interpolation
         }
         graphics.drawLighting(lighting)
     }
 
     /**
-     * Computes the light as the world stands: every light in the frame, with its
-     * shadows and glints.
+     * Computes the light as the world is drawn at [interpolation]: every light in the frame, with
+     * its shadows and glints.
      */
-    private fun light(world: World) {
+    private fun light(world: World, interpolation: Float) {
         val shown = strength
         lighting.begin(ambient, glow * shown)
-        gatherOccluders(world)
+        gatherOccluders(world, interpolation)
         world.forEach(transforms, lights) { id ->
             val light = lights.require(id)
             val strength = light.strength * shown
             val radius = (light.radius * range).roundToInt()
             if (strength <= 0f || radius <= 0) return@forEach
-            val rect = transforms.require(id).rect
-            val x = floor(rect.centerX).toInt()
-            val y = floor(rect.centerY).toInt()
+            val transform = transforms.require(id)
+            val rect = transform.rect
+            val x = floor(rect.centerX + transform.drawOffsetX(interpolation)).toInt()
+            val y = floor(rect.centerY + transform.drawOffsetY(interpolation)).toInt()
             if (x + radius < 0 || x - radius >= frameWidth || y + radius < 0 || y - radius >= frameHeight) {
                 return@forEach
             }
@@ -150,10 +158,10 @@ class LightingSystem(
 
     /**
      * Every occluder's outline in frame pixels: its sprite's current silhouette, placed as
-     * [RenderSystem] places the sprite (at its box's corner, truncated to the pixel, magnified and
-     * turned with it).
+     * [RenderSystem] places the sprite (at its box's corner as drawn at [interpolation], truncated
+     * to the pixel, magnified and turned with it).
      */
-    private fun gatherOccluders(world: World) {
+    private fun gatherOccluders(world: World, interpolation: Float) {
         occluderCount = 0
         var used = 0
         world.forEach(transforms, sprites, occluders) { id ->
@@ -166,7 +174,8 @@ class LightingSystem(
                 sprite.srcHeight
             )
                 ?: return@forEach
-            val rect = transforms.require(id).rect
+            val transform = transforms.require(id)
+            val rect = transform.rect
             val occluder =
                 if (occluderCount < standing.size) standing[occluderCount] else Occluder().also { standing += it }
             occluderCount++
@@ -175,8 +184,8 @@ class LightingSystem(
             occluder.srcY = sprite.srcY
             occluder.srcWidth = sprite.srcWidth
             occluder.srcHeight = sprite.srcHeight
-            occluder.left = rect.left.toInt()
-            occluder.top = rect.top.toInt()
+            occluder.left = (rect.left + transform.drawOffsetX(interpolation)).toInt()
+            occluder.top = (rect.top + transform.drawOffsetY(interpolation)).toInt()
             occluder.dstWidth = (sprite.srcWidth * sprite.scale).roundToInt()
             occluder.dstHeight = (sprite.srcHeight * sprite.scale).roundToInt()
             occluder.turned = sprite.rotationDegrees != 0f

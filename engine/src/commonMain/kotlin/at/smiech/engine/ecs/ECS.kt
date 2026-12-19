@@ -94,6 +94,16 @@ class World {
 
     private val systems = mutableListOf<GameSystem>()
 
+    /**
+     * How far the frame being drawn lies between the last tick and the next, 0..1: the share of a
+     * tick the frame's time has run on since the last one. Whatever moves is drawn that far from
+     * where it stood before the last tick to where it stands now (see [InterpolationSystem]), so a
+     * screen whose refresh does not divide into the tick sees motion as smooth as its refresh. Set
+     * by the screen before each [draw]; at 1, where nothing sets it, everything is drawn where it
+     * stands.
+     */
+    var interpolation: Float = 1f
+
     // region entities
 
     /** A new entity with no components, possibly reusing a removed entity's id. */
