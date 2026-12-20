@@ -24,6 +24,7 @@ import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -75,6 +76,9 @@ import kotlin.math.sin
  * @param loadImage decodes an asset; the host knows where its assets are and how to decode them
  *   (see `DesktopGame` for the desktop's extra step).
  * @param fontFamilyResolver how the platform finds a font.
+ * @param localeList the language text is laid out in, which picks a face's forms where they differ
+ *   by language: the game's, as the host has put it into effect. A host whose language changes
+ *   mid-run sets it again; the next string laid out takes it up.
  * @param makeImage turns pixels the game made, ARGB row by row, into a picture it can draw; see
  *   [newPixmap]. The default paints them in on the CPU run by run, which works everywhere; a host
  *   hands over its platform's own way of wrapping pixels in a bitmap, which is a copy.
@@ -84,6 +88,7 @@ class ComposeGraphics(
     override val height: Int,
     private val loadImage: (filename: String) -> ImageBitmap,
     fontFamilyResolver: FontFamily.Resolver,
+    var localeList: LocaleList,
     private val makeImage: (width: Int, height: Int, pixels: IntArray) -> ImageBitmap = ::paintImage,
 ) : Graphics {
 
@@ -111,10 +116,16 @@ class ComposeGraphics(
     /**
      * Lays text out at density 1, which makes a font size in sp a size in frame pixels. The cache
      * is larger than the default eight because the HUD alone lays out more strings than that per
-     * frame, each measured where it is placed and again where it is drawn.
+     * frame, each measured where it is placed and again where it is drawn. Each layout is given
+     * [localeList] as it stands, so a change of language needs no new measurer.
      */
-    private val textMeasurer =
-        TextMeasurer(fontFamilyResolver, FRAME_DENSITY, LayoutDirection.Ltr, TEXT_CACHE_SIZE)
+    private val textMeasurer = TextMeasurer(
+        fontFamilyResolver,
+        localeList,
+        FRAME_DENSITY,
+        LayoutDirection.Ltr,
+        TEXT_CACHE_SIZE,
+    )
     private val styles = HashMap<Int, TextStyle>()
 
     /**
@@ -964,6 +975,7 @@ class ComposeGraphics(
                     fontFamily = FontFamily.SansSerif
                 )
             },
+            defaultLocaleList = localeList,
         )
 
     /**

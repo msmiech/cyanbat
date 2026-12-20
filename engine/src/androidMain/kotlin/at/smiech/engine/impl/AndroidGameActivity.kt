@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.createFontFamilyResolver
+import androidx.compose.ui.text.intl.LocaleList
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -123,6 +124,7 @@ abstract class AndroidGameActivity : ComponentActivity(), Game {
             frameBufferHeight,
             ::loadImage,
             createFontFamilyResolver(this),
+            defaultLocales(),
             ::makeImage,
         )
         graphics = frame
@@ -200,6 +202,21 @@ abstract class AndroidGameActivity : ComponentActivity(), Game {
             }
         }
     }
+
+    /**
+     * Lays the run's text out in the language now in effect. For a host that has just read its text
+     * again in a new language, so the two stay one language.
+     */
+    protected fun followLanguage() {
+        frame.localeList = defaultLocales()
+    }
+
+    /**
+     * The language in effect, for the run to lay its text out in: the default locales', which the
+     * host keeps at the game's language before it creates the activity and reads its text.
+     */
+    private fun defaultLocales(): LocaleList =
+        LocaleList(android.os.LocaleList.getDefault().toLanguageTags())
 
     /**
      * An asset decoded for drawing. Immutable, as BitmapFactory leaves it, so HWUI can keep it on the

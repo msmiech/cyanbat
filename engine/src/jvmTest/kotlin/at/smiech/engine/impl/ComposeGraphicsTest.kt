@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.text.font.createFontFamilyResolver
+import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import at.smiech.engine.Dither
@@ -572,7 +573,13 @@ class ComposeGraphicsTest {
         vararg images: Pair<String, ImageBitmap>
     ): ComposeGraphics {
         val byName = mapOf("sprite" to sprite()) + images
-        return ComposeGraphics(width, height, { byName.getValue(it) }, createFontFamilyResolver())
+        return ComposeGraphics(
+            width,
+            height,
+            { byName.getValue(it) },
+            createFontFamilyResolver(),
+            LocaleList("en"),
+        )
     }
 
     /** The frame drawn into a view [scale] times its size, as a host draws it into a window. */

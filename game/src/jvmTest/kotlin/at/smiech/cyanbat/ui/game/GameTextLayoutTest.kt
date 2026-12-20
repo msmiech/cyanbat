@@ -2,6 +2,7 @@ package at.smiech.cyanbat.ui.game
 
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.text.font.createFontFamilyResolver
+import androidx.compose.ui.text.intl.LocaleList
 import at.smiech.cyanbat.Achievement
 import at.smiech.cyanbat.progress.PowerUp
 import at.smiech.cyanbat.resource.GameText
@@ -80,6 +81,7 @@ class GameTextLayoutTest {
         FRAME_BUFFER_HEIGHT,
         { ImageBitmap(1, 1) },
         createFontFamilyResolver(),
+        LocaleList("en"),
     )
 
     private val texts: List<Pair<String, GameText>> =
@@ -93,6 +95,8 @@ class GameTextLayoutTest {
     private val level = 99
 
     private fun assertFits(language: String, line: String, size: Int, room: Int) {
+        // Laid out in its own language, as a run in that language lays it out.
+        g.localeList = LocaleList(language)
         val width = g.measureString(line, size)
         assertTrue(width <= room, "$language: '$line' is $width wide at $size, with room for $room")
     }
