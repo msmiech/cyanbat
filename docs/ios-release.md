@@ -232,11 +232,12 @@ answer there or fix and upload a new build.
 
 ### 7. Every later release
 
-1. Tag as usual (`git tag 3.6 && git push origin 3.6`) for the other platforms.
-2. `iosApp/archive.sh 3.6` on the Mac, from the tagged commit.
-3. In App Store Connect, + Version → 3.6, pick the build, write "What's New", submit.
+1. Tag as usual (`git tag 3.6.1 && git push origin 3.6.1`) for the other platforms.
+2. `iosApp/archive.sh 3.6.1` on the Mac, from the tagged commit: version 3.6.1, build 30601. A tag
+   of two numbers gets a `.0` (3.6 is 3.6.0, build 30600), as `versions.sh` writes every version.
+3. In App Store Connect, + Version → 3.6.1, pick the build, write "What's New", submit.
 4. Bump `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in `iosApp/Configuration/Config.xcconfig`
-   in the "Stamp untagged builds" PR, next to `cyanbat.version`.
+   in the "Stamp untagged builds" PR, next to `cyanbat.version` (3.6.1 and 30601 for that tag).
 
 ## The unsigned IPA on GitHub releases
 

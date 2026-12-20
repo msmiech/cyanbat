@@ -284,18 +284,28 @@ Every artifact takes its version from `cyanbat.version` in `gradle.properties`. 
 overrides it with the tag being built, so tagging is what sets the version — the property is only
 what an untagged build stamps.
 
-Pushing a version tag builds and publishes everything:
+Pushing a version tag builds and publishes everything. Tag the commit `main` is on, once CI has
+passed on it:
 
 ```bash
-git tag 2.0 && git push origin 2.0
+git tag 3.6.1 && git push origin 3.6.1
 ```
 
 That produces a signed Android APK, Windows, macOS and Linux desktop installers, and an unsigned
-iPhone and iPad app (`ios-arm64.ipa`) for sideloading, and attaches them to a GitHub release. Tags
-work with or without a leading `v`; a suffixed tag such as `2.1-rc1`
-publishes as a pre-release. To rehearse without spending a tag, run the **Release** workflow
-manually from the Actions tab — it builds and uploads the same artifacts to the run, and publishes
-nothing.
+iPhone and iPad app (`ios-arm64.ipa`) for sideloading, and attaches them to a GitHub release. A tag
+is `major.minor` or `major.minor.patch`: the patch counts into the Android `versionCode` (3.6.1 is
+30601, one past 3.6), so a patch release installs over the one before it. Tags work with or without
+a leading `v`; a suffixed tag such as `2.1-rc1` publishes as a pre-release. To rehearse without
+spending a tag, run the **Release** workflow manually from the Actions tab — it builds and uploads
+the same artifacts to the run, and publishes nothing.
+
+The APK and the `.ipa` are named after the tag as it is (`cyanBat-release-3.6.1.apk`). The desktop
+installers always carry three numbers, the only form jpackage takes, so a `3.6` tag ships
+`CyanBat-3.6.0.msi`. The release's notes are GitHub's own, listing the pull requests merged since
+the release before, by title: those titles are what players read of a release.
+
+Once it is out, a "Stamp untagged builds" pull request brings `cyanbat.version` up to the new tag,
+so that local and untagged builds stamp the newest release's version.
 
 The `.ipa` is unsigned, since signing needs an Apple developer certificate: a sideloading tool such
 as AltStore, SideStore or Sideloadly signs it with your own Apple ID as it installs it. The App
