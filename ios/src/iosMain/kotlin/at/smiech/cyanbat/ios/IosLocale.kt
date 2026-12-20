@@ -1,8 +1,11 @@
 package at.smiech.cyanbat.ios
 
+import androidx.compose.ui.text.intl.LocaleList
 import at.smiech.cyanbat.data.AppLanguage
 import platform.Foundation.NSBundle
+import platform.Foundation.NSLocale
 import platform.Foundation.NSUserDefaults
+import platform.Foundation.preferredLanguages
 
 /**
  * The game's language on iOS: the app's own `AppleLanguages`, which is where the system's Settings
@@ -33,4 +36,15 @@ internal object IosLocale {
             defaults.setObject(listOf(tag), KEY)
         }
     }
+
+    /**
+     * The language in effect, for a run to lay its text out in: `NSLocale.preferredLanguages`,
+     * where the run's text is read from too. English, which the game falls back to, should the
+     * list ever be empty.
+     */
+    val locales: LocaleList
+        get() = LocaleList(
+            NSLocale.preferredLanguages.filterIsInstance<String>().joinToString(",")
+                .ifEmpty { "en" }
+        )
 }

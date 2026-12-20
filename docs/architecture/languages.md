@@ -34,6 +34,12 @@ and the list of these files.
   `IosLocale` reads and writes it there, and the two settings are one, as on Android 13+. The app
   lists its languages in `CFBundleLocalizations` and the `*.lproj` folders in `iosApp/`; a new
   language goes there too.
+- A run's text is laid out in the language it is read in, which picks a face's forms where they
+  differ by language: each host hands `ComposeGraphics` its `localeList`, read from where the
+  strings come from - `DesktopLocale.locales`, `WebLocale.locales`, `IosLocale.locales`, and on
+  Android the default locales, which `AndroidGameActivity` reads. The game activity sets it again
+  (`followLanguage`) when it reads the run's text again. Compose's own `LocaleList.current` is
+  deprecated, since nothing tells its readers of a change.
 - The menu redraws itself in a new language, under `key(language)` in `CyanBatMenu`: Compose's
   resources pick the language when a string is first read, and nothing reads it again by itself. A
   host puts a language into effect before `SettingsRepository.language` tells the menu of it.
@@ -41,8 +47,9 @@ and the list of these files.
   game activity reads the run's text again in `onConfigurationChanged`; recreated, either lost where
   the player was.
 - The run's lines have fixed sizes and fixed room, laid out for English. `GameTextLayoutTest`
-  measures every language's against them in the platform's face. DejaVu Sans, on CI's Linux, is the
-  widest, so a line that passes on Windows can still fail there.
+  measures every language's against them in the platform's face, each laid out in its own language,
+  as a run in it lays them out. DejaVu Sans, on CI's Linux, is the widest, so a line that passes on
+  Windows can still fail there.
 - A boss's banners are whole lines rather than its name with a word put after it, because in Polish
   the word agrees with the name.
 - A stage is an *Abschnitt* and an *etap*, the bat's level a *Stufe* and a *poziom*, which keeps the

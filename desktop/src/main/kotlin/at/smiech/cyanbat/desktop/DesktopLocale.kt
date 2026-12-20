@@ -1,5 +1,6 @@
 package at.smiech.cyanbat.desktop
 
+import androidx.compose.ui.text.intl.LocaleList
 import at.smiech.cyanbat.data.AppLanguage
 import java.util.Locale
 
@@ -14,4 +15,10 @@ internal object DesktopLocale {
     fun apply(language: AppLanguage) {
         Locale.setDefault(language.tag?.let(Locale::forLanguageTag) ?: system)
     }
+
+    /**
+     * The language in effect, for a run to lay its text out in: the default's, which [apply] sets,
+     * and so the one the run's text is read in.
+     */
+    val locales: LocaleList get() = LocaleList(Locale.getDefault().toLanguageTag())
 }

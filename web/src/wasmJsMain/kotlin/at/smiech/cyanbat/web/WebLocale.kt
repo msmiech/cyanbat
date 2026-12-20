@@ -1,5 +1,6 @@
 package at.smiech.cyanbat.web
 
+import androidx.compose.ui.text.intl.LocaleList
 import at.smiech.cyanbat.data.AppLanguage
 import kotlinx.browser.document
 
@@ -9,11 +10,21 @@ import kotlinx.browser.document
  * in front of them, through a global its script reads (see index.html). Nothing else sets it.
  */
 internal object WebLocale {
+    /** The language [apply] last put in front of the browser's, or null for none. */
+    private var chosen: String? = null
+
     fun apply(language: AppLanguage) {
+        chosen = language.tag
         setChosenLanguage(language.tag)
         // For whatever reads the page aloud.
         document.documentElement?.setAttribute("lang", language.tag ?: browserLanguage())
     }
+
+    /**
+     * The language in effect, for a run to lay its text out in: the one the page puts first, and
+     * so the one the run's text is read in.
+     */
+    val locales: LocaleList get() = LocaleList(chosen ?: browserLanguage())
 }
 
 /** Puts [tag] in front of the browser's languages, or with null takes it away again. */

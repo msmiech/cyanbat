@@ -32,6 +32,8 @@ class DesktopGame(
         frameBufferHeight,
         ::loadImage,
         fontFamilyResolver(),
+        // A run is made in the language the menu left it in, and the menu is where it changes.
+        DesktopLocale.locales,
         ::makeImage,
     ),
     DesktopAudio(::openAsset),

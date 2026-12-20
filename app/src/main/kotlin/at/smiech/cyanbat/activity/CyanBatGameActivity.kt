@@ -91,13 +91,17 @@ class CyanBatGameActivity : AndroidGameActivity() {
 
     /**
      * The run takes a change of language in place, as the manifest says, so its text has to be read
-     * again in the new one: the player who picked another language for the game has to see it in
-     * the run they come back to. Any other change only puts the game's language back on.
+     * again in the new one, and laid out in it: the player who picked another language for the game
+     * has to see it in the run they come back to. Any other change only puts the game's language
+     * back on.
      */
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         AppLocale.reapply()
-        if (Locale.getDefault() != textLocale) environment.text = loadText()
+        if (Locale.getDefault() != textLocale) {
+            environment.text = loadText()
+            followLanguage()
+        }
     }
 
     /**

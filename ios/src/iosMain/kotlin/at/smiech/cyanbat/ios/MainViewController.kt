@@ -216,6 +216,9 @@ private fun rememberRun(
                 FRAME_BUFFER_HEIGHT,
                 { name -> loadImage(assets, name) },
                 fonts,
+                // A run is made in the language the menu left it in, and the menu is where the game
+                // changes it.
+                IosLocale.locales,
                 ::makeImage,
             ),
             IosAudio(sound, assets),
