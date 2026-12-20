@@ -15,6 +15,12 @@ through the engine's `Graphics`, and the host draws that into a Compose `Canvas`
   engine's `AndroidGameActivity`), passing the stage as the `at.smiech.cyanbat.STAGE_ID` extra.
   Both are landscape, on a tablet and a foldable too, only because the manifest says the app is a
   game (`android:appCategory`): from Android 16 a large screen ignores any other app's orientation.
+    - The APK carries a baseline profile, `app/src/main/baseline-prof.txt`, which names the
+      engine's and the game's packages whole. The game is installed outside Google Play, so no
+      cloud profile reaches it; profileinstaller writes this one out on the first launch, and the
+      device's next idle dexopt compiles the code it names ahead of time; installing alone
+      compiles none of it. AGP merges it with the libraries' own profiles - Compose, DataStore,
+      coroutines - and R8 rewrites its rules to the names it gives, so a rename needs no change.
 - Desktop and the browser host a run the same way: a `ComposeGame`, drawn and driven by the engine's
   `GameSurface`, which pauses the run when the player leaves the window. `DesktopGame` is the
   desktop's, which loads its assets off the classpath and can `capture` a frame.
