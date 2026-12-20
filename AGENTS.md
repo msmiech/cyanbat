@@ -251,10 +251,11 @@ every change goes in this file, and what explains one part goes in that part's.
       Running the workflow by hand is a rehearsal that publishes nothing. Both are the owner's to
       do.
     - When the owner asks an agent for a release: tag `origin/main`'s head once CI has passed on
-      it, as a lightweight tag like the ones before; watch the run to its end; check that the
-      release holds the APK, its R8 mapping, the `.msi`, `.dmg`, `.deb` and `.ipa`; then open the
-      stamp PR below. The release's notes are GitHub's, generated from the titles of the PRs merged
-      since the release before.
+      it, as a lightweight tag like the ones before; watch the run to its end, and read how it
+      ended from the run (`gh run view`), as a watcher can exit with an error on a run that
+      passed; check that the release holds the APK, its R8 mapping, the `.msi`, `.dmg`, `.deb` and
+      `.ipa`; then open the stamp PR below. The release's notes are GitHub's, generated from the
+      titles of the PRs merged since the release before.
     - `cyanbat.version` is kept in step with the newest tag through a `chore/bump-version-<tag>` PR
       titled "Stamp untagged builds <tag>" - 3.6 or 3.6.1, as the tag is written. The same PR bumps
       the iOS app's `MARKETING_VERSION` (always three numbers) and `CURRENT_PROJECT_VERSION` (the
