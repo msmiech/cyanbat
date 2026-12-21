@@ -33,11 +33,12 @@ private object CreatureSheet : Pixmap {
 class FrostSystemTest {
 
     private val thawed = mutableListOf<EntityId>()
+    private val gone = mutableListOf<EntityId>()
     private val fired = mutableListOf<EntityId>()
 
     private val world = World().apply {
         addSystem(MovementSystem())
-        addSystem(FrostSystem { thawed += it })
+        addSystem(FrostSystem(onLeave = { gone += it }) { thawed += it })
         addSystem(WeaponSystem { fired += it })
         addSystem(AnimationSystem())
     }
@@ -148,6 +149,8 @@ class FrostSystemTest {
             world.query(FrostComponent::class).isEmpty(),
             "a frozen enemy hung on past the left edge"
         )
+        assertEquals(listOf(enemy), gone, "it was not said to have left")
+        assertTrue(thawed.isEmpty(), "it was handed back as it went")
     }
 
     private companion object {

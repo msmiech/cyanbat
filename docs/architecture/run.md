@@ -31,8 +31,14 @@ and the list of these files.
   comes on (`EnemyGenerator.spawnEncore`). Its brain flies its entrance and calls back for the bite
   and for its arrival, which begins its fight partway through a frame. Nothing collides in the
   interlude, the bat fires nothing, and the music is silent until the fight.
+- A bat that has gone down has lost the run, whatever its shots still in the air bring down. The
+  boss they fell goes up (`bossFell`, `wreckBoss`) but is not a win: no clear, no unlock, no
+  interlude and no next round. A level they buy is not offered. Their points still count, which is
+  why the score is banked again as the bat falls out of the frame.
 - Overlays read taps through `TapDetector` plus an arming delay, so the finger that was steering
-  when an overlay opened does not pick something when it lifts.
+  when an overlay opened does not pick something when it lifts. They also consume every button that
+  the screen after them would act on, Pause on the "stage complete" overlay among them: a press
+  waits in the `ControlHandler`, which outlives the screen, until something reads it.
 - Every way the bat is kept from harm is its `hitCooldown`: the mercy after a hit, which Second Wind
   lengthens and a Second Life starts over, and the grace after a level-up pick
   (`POWER_UP_GRACE_SECONDS`). `InvulnerabilitySystem` reads it every tick and draws the bat
@@ -117,8 +123,9 @@ down, a card's picture opening full size.
   a stage's clear in `completeStage` (`Achievement.forClear`, where the jungle on Hard earns its
   Easy and Normal too), a power-up maxed in `takePowerUp`, the first fall as the bat dies.
   Untouchable is no hit landing on the bat all stage (`batHit`, set where a hit starts its mercy);
-  nothing getting past is no enemy culled out of the frame alive (`LifetimeSystem`'s `onLeave`,
-  `onLeftFrame`), not counting one culled past the right edge on its way in.
+  nothing getting past is no enemy culled out of the frame alive (`LifetimeSystem`'s `onLeave`, and
+  `FrostSystem`'s for one that drifts off frozen, both to `onLeftFrame`), not counting one culled
+  past the right edge on its way in.
 - They are earned partway through a tick, and the frame presented after it is their picture:
   `keepAchievements`, last in `present`, takes it with `Graphics.capture` (`ComposeGraphics` draws
   the recording into a bitmap of its own at frame size, as `drawInto` does for the recorder) and

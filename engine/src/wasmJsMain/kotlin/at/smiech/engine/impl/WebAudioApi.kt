@@ -14,7 +14,7 @@ internal external class AudioContext(contextOptions: JsAny = definedExternally) 
     val currentTime: Double
     val sampleRate: Float
 
-    /** "suspended", "running" or "closed". */
+    /** "suspended", "running" or "closed", or Safari's own "interrupted". */
     val state: String
     val destination: AudioNode
     fun createBuffer(numberOfChannels: Int, length: Int, sampleRate: Float): AudioBuffer

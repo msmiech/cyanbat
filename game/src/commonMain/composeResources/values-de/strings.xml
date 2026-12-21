@@ -49,6 +49,9 @@
     <string name="steering_stick">Stick</string>
     <string name="steering_stick_description">Setz den Daumen irgendwo auf und schieb ihn in die Richtung, in die CyanBat fliegen soll: Unter ihm erscheint ein Stick. Dein Finger verdeckt die Fledermaus nicht.</string>
 
+    <string name="dialog_start_failed_title">Das Spiel konnte nicht starten</string>
+    <string name="dialog_start_failed_text">Einige Dateien des Spiels konnten nicht geladen werden. Prüfe deine Internetverbindung und versuche es noch einmal.</string>
+
     <string name="dialog_help_title">Hilfe</string>
     <string name="dialog_help_controls_touch">• Fliegen: Ziehe CyanBat mit dem Finger, oder, wenn du in den Einstellungen den Stick gewählt hast, setz den Daumen irgendwo auf und schieb ihn in die Richtung. Tastatur oder Controller gehen auch.\n• Pause: Wische oder drücke Zurück. Noch einmal Zurück führt ins Menü.</string>
     <string name="dialog_help_controls_desktop">• Fliegen: Ziehe CyanBat mit der Maus oder nimm die Pfeiltasten oder WASD.\n• Pause: Q. Noch einmal Q führt ins Menü.\n• Vollbild: F11 oder Alt+Enter.\n• Controller: Ein Xbox- oder PlayStation-Pad geht auch.</string>

@@ -39,9 +39,11 @@ fun GameSurface(
     // Losing focus - to another window, or in a browser to another tab - is these hosts' onPause:
     // it pauses the run, as Android's does, since nobody is at the controls. It also drops anything
     // held, because the key-up goes to whatever has focus now, and the bat would otherwise fly on a
-    // key nobody is pressing.
+    // key nobody is pressing. Coming back is their onResume, which leaves a paused run paused.
     LaunchedEffect(windowFocused) {
-        if (!windowFocused) {
+        if (windowFocused) {
+            game.currentScreen?.resume()
+        } else {
             game.controlHandler.releaseAll()
             game.currentScreen?.pause()
         }

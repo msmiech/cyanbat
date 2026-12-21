@@ -3,7 +3,10 @@ package at.smiech.cyanbat.ui
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -90,6 +93,7 @@ class MenuKeysTest {
         lastDifficulty: Difficulty = Difficulty.DEFAULT,
         steering: TouchSteering? = null,
         touchScreen: Boolean = false,
+        startFailed: Boolean = false,
         test: ComposeUiTest.(Menu) -> Unit,
     ) {
         Dispatchers.setMain(UnconfinedTestDispatcher())
@@ -107,6 +111,8 @@ class MenuKeysTest {
                     override val viewModelStore = ViewModelStore()
                 }
                 setContent {
+                    // The host's own to clear, once the menu has said it.
+                    var failed by remember { mutableStateOf(startFailed) }
                     CompositionLocalProvider(
                         LocalViewModelStoreOwner provides viewModels,
                         LocalDensity provides Density(PHONE_DENSITY.toFloat()),
@@ -122,6 +128,8 @@ class MenuKeysTest {
                                     menu.started += stage to difficulty
                                 },
                                 onExit = {},
+                                startFailed = failed,
+                                onStartFailedRead = { failed = false },
                             ),
                             touchScreen = touchScreen,
                         )
@@ -369,6 +377,18 @@ class MenuKeysTest {
         assertEquals(emptyList(), menu.started)
         cursorOn("Start Game")
     }
+
+    /** The browser's run waits on its files, and one whose files never came is back at the menu. */
+    @Test
+    fun `a run that could not be started is said so, and OK leaves the menu to try again`() =
+        menu(startFailed = true) { menu ->
+            onNodeWithText("Could not start the game").assertIsDisplayed()
+            cursorOn("OK")
+            press(Key.Enter)
+            onAllNodesWithText("Could not start the game").assertCountEquals(0)
+            cursorOn("Start Game")
+            assertEquals(emptyList(), menu.started, "a run started by itself")
+        }
 
     @Test
     fun `the difficulty chosen is kept for the next time`() = menu { menu ->

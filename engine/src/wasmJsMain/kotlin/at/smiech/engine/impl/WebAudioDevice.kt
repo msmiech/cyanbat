@@ -30,8 +30,14 @@ class WebAudioDevice {
         })
     }
 
+    /**
+     * Starts the context, whatever has stopped it: besides "suspended", Safari on an iPhone or iPad
+     * has an "interrupted" of its own, for a call or a locked screen, which it does not always
+     * leave by itself.
+     */
     private fun start() {
-        if (context.state == "suspended" && !isPageHidden()) context.resume()
+        val stopped = context.state != "running" && context.state != "closed"
+        if (stopped && !isPageHidden()) context.resume()
     }
 
     private companion object {

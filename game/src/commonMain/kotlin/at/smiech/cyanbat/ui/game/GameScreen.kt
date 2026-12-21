@@ -428,6 +428,15 @@ class GameScreen(
     /** Set when a pause cut the fanfare short, so that resuming carries it on; see [setPaused]. */
     private var fanfareHeld = false
 
+    /** [fanfareHeld], for the game over track, which plays from the bat's death on. */
+    private var gameOverMusicHeld = false
+
+    /**
+     * Set as the run gives way to the [GameOverScreen], which takes over the game over track: it
+     * plays on across the change of screens.
+     */
+    private var handedOver = false
+
     /** The run's sound effects; see [SoundBoard]. */
     private val sounds = SoundBoard(env.assets.audio.effects) { env.audioSettings.soundsEnabled }
 
@@ -692,7 +701,7 @@ class GameScreen(
         world.addSystem(EmberSystem { emberId -> burstEmber(emberId) })
         // After the movement, which a frozen enemy's pace holds still, so drifting with the scenery
         // is all it does; and before the weapons, which its pace holds too.
-        world.addSystem(FrostSystem { id -> thaw(id) })
+        world.addSystem(FrostSystem(onLeave = ::onLeftFrame) { id -> thaw(id) })
         // After the bat has moved, so the ring circles where it is now, and before the collisions,
         // so an orb hits what it is drawn over.
         world.addSystem(orbit)
@@ -1223,28 +1232,30 @@ class GameScreen(
         world.getComponent(id, DamageComponent::class)?.isCritical == true
 
     /**
-     * True when [shotId] has already struck [targetId] and has nothing more to land on it; false
-     * otherwise, including on the first meeting, which it records.
+     * True when [shotId] has already struck [targetId], or is spent, and so has nothing more to
+     * land on it; false otherwise, including on the first meeting, which it records.
      *
      * A piercing shot strikes an enemy once and passes through, however many frames they overlap.
-     * A boss's body is one enemy in many parts, and a shot strikes it once, for one pierce, however
-     * many parts it touches. A body bunched up as it breaches or rears puts several parts under one
-     * shot, and a shot spent on the first is still in the pass until the tick's removals are
-     * finalized, so without this a single fan would land once per part.
+     * A shot spent on one enemy is still in the pass until the tick's removals are finalized, so
+     * without this it would land on every other one it overlaps, as if it had pierce. A boss's body
+     * is one enemy in many parts, and a shot strikes it once, for one pierce, however many parts it
+     * touches: a body bunched up as it breaches or rears puts several of them under one shot.
      */
     private fun hasAlreadyStruck(shotId: EntityId, targetId: EntityId): Boolean {
         if (collisionGroupOf(targetId) != CollisionGroup.ENEMY) return false
+        val isShot = collisionGroupOf(shotId) == CollisionGroup.PLAYER_PROJECTILE
+        val shotHealth = world.getComponent(shotId, HealthComponent::class)
+        // Spent on something else earlier in this pass, and still in it.
+        if (isShot && shotHealth?.alive == false) return true
         val pierce = world.getComponent(shotId, PierceComponent::class)
         if (!isBossPart(targetId)) return pierce?.meet(targetId) == true
 
-        if (collisionGroupOf(shotId) != CollisionGroup.PLAYER_PROJECTILE) return false
+        if (!isShot) return false
         val bossId = enmGen.bossId ?: return false
         // Touching the head as well, it is left for the head to take whole, whether or not the pass
         // has reached the head yet: the head is drawn over the body and is the place to aim, and
         // the pass reports the body first, since it was made first.
         if (targetId != bossId && collisions.overlaps(shotId, bossId)) return true
-        // Spent on another part earlier in this pass, and still in it.
-        if (world.getComponent(shotId, HealthComponent::class)?.alive == false) return true
         return pierce?.meet(bossId) == true
     }
 
@@ -1468,8 +1479,15 @@ class GameScreen(
      * The boss is down: the stage is won, or, for a stage with a second boss still to come (see
      * [StageDesign.encore][at.smiech.cyanbat.service.StageDesign.encore]), the first is down and the
      * interlude before the second begins.
+     *
+     * Not for a bat that has gone down first, in the same tick or to a shot still in the air as it
+     * falls: that run is lost, and ends as any other. The boss only goes up.
      */
     private fun bossFell() {
+        if (batRect() == null) {
+            wreckBoss()
+            return
+        }
         when {
             course != null -> endRound()
             enmGen.encoreDue -> beginInterlude()
@@ -1570,13 +1588,11 @@ class GameScreen(
      * The first of a stage's two bosses is down: it goes up as any boss does, and the music stops
      * dead for it, but the stage is not won. The run plays the interlude instead (see
      * [playInterlude]), at the end of which the second boss's fight begins.
-     *
-     * Not for a bat that went down in the same tick: that run is lost, and ends as any other.
      */
     private fun beginInterlude() {
         val falls = bossFalls()
         // Begun first, so what goes up with the boss is not heard over its blast.
-        if (batRect() != null) interlude = Interlude()
+        interlude = Interlude()
         wreckBoss()
         // As much as any boss is worth; what it buys is offered in the interlude.
         awardExperience(XP_PER_BOSS)
@@ -1584,7 +1600,7 @@ class GameScreen(
         music?.dispose()
         music = null
         director = null
-        if (interlude != null) announce(text[falls])
+        announce(text[falls])
     }
 
     /**
@@ -1918,6 +1934,7 @@ class GameScreen(
         stick.enabled = env.steeringSettings.touchSteering == TouchSteering.STICK
         stick.radius = env.steeringSettings.stickSensitivity.radius
         // Ahead of every early return: the music plays on, muffled, under the level-up dialog.
+        silenceMusicIfOff()
         steerMusic(deltaTime)
         // The sound effects' clock; it may run through a pause, since nothing plays then.
         sounds.advance(deltaTime)
@@ -1944,8 +1961,9 @@ class GameScreen(
             (letterbox - deltaTime / LETTERBOX_SECONDS).coerceAtLeast(0f)
 
         // An owed level up is offered before anything moves, so the pick changes the fight the
-        // player is in.
-        if (offer.isEmpty() && pendingLevelUps > 0) openLevelUpOffer()
+        // player is in. A shot still in the air can buy one for a bat on its way down, which has no
+        // fight left to change.
+        if (offer.isEmpty() && pendingLevelUps > 0 && batRect() != null) openLevelUpOffer()
         if (offer.isNotEmpty()) {
             handlePowerUpChoice(deltaTime)
             return
@@ -2007,6 +2025,7 @@ class GameScreen(
                 // falls, and the game over screen shows the record beside the score.
                 saveHighscore()
                 val wave = if (currentStage.endless) enmGen.currentWave.index + 1 else null
+                handedOver = true
                 game.setScreen(GameOverScreen(game, env, scoring.score, highscore, wave))
             }
         }
@@ -2414,11 +2433,11 @@ class GameScreen(
 
     /**
      * Hands playback to the victory's fanfare, opening it the first time; see [fanfare]. Not if
-     * the bat went down in the same tick as the boss: the game over track owns playback then.
+     * the bat has gone down since the boss did: the game over track owns playback then.
      */
     private fun playFanfare() {
         if (!env.audioSettings.musicEnabled) return
-        if (world.getComponent(batId, HealthComponent::class)?.alive != true) return
+        if (batRect() == null) return
         val audio = game.audio ?: return
         (fanfare ?: audio.newMusic(GameAssets.VICTORY_MUSIC).also { fanfare = it }).play()
     }
@@ -2437,6 +2456,9 @@ class GameScreen(
         val controls = input?.controls
         val confirmed = controls?.consumePress(GameButton.CONFIRM) == true
         val backed = controls?.consumePress(GameButton.BACK) == true
+        // There is nothing here to pause, but left unread the press would pause the next stage as
+        // it opens.
+        controls?.consumePress(GameButton.PAUSE)
 
         if (stageCompleteArmingTime > 0f) return
         val next = nextStageId
@@ -2519,18 +2541,29 @@ class GameScreen(
                 fanfare?.pause()
                 fanfareHeld = true
             }
+            // The bat is falling, and the game over track already plays; held as the fanfare is.
+            val gameOverMusic = env.assets.audio.gameOverMusic
+            if (gameOverMusic.isPlaying) {
+                gameOverMusic.pause()
+                gameOverMusicHeld = true
+            }
         } else {
             resumeMusic()
         }
     }
 
     /**
-     * Restores what a pause cut off: the stage's music during the run, the fanfare once it is won.
-     * Nothing in the interlude before a second boss, which is played in silence, nor once the bat is
-     * dead, since the game over track owns playback then.
+     * Restores what a pause cut off: the stage's music during the run, the fanfare once it is won,
+     * the game over track once the bat is dead. Nothing in the interlude before a second boss,
+     * which is played in silence.
      */
     private fun resumeMusic() {
         when {
+            batRect() == null -> if (gameOverMusicHeld) {
+                gameOverMusicHeld = false
+                env.assets.audio.gameOverMusic.play()
+            }
+
             stageComplete -> if (fanfareHeld) {
                 fanfareHeld = false
                 fanfare?.play()
@@ -2544,7 +2577,7 @@ class GameScreen(
                 fanfare?.play()
             }
 
-            world.getComponent(batId, HealthComponent::class)?.alive == true -> startStageMusic()
+            else -> startStageMusic()
         }
     }
 
@@ -3031,6 +3064,18 @@ class GameScreen(
     }
 
     /**
+     * Stops the stage's music when the settings have music off. [startStageMusic] asks first, but a
+     * host's store can answer a frame or two into the run, as Android's does when the system brings
+     * a run back in a new process, and until it has the settings say music is on.
+     */
+    private fun silenceMusicIfOff() {
+        if (music == null || env.audioSettings.musicEnabled) return
+        music?.dispose()
+        music = null
+        director = null
+    }
+
+    /**
      * What the run is playing now: the stage's own piece, or once the boss is here, the boss fight's,
      * for a stage that has one.
      */
@@ -3084,10 +3129,10 @@ class GameScreen(
 
     /**
      * The host going away pauses the run outright, not just its music, so the player is not hit
-     * before looking at the screen again.
+     * before looking at the screen again. Not a run that is over, which is only being replaced.
      */
     override fun pause() {
-        setPaused(true)
+        if (!handedOver) setPaused(true)
     }
 
     /**

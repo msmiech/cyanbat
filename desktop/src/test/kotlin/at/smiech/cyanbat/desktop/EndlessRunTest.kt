@@ -32,6 +32,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** The endless stage, flown headless on the desktop's own host. */
@@ -149,6 +150,21 @@ class EndlessRunTest {
             assertTrue(generator.roundSeconds < 1f)
             assertFalse(probe.stageComplete)
         }
+
+    /** A bat that has gone down has lost the run, whatever its last shot still brings down. */
+    @Test
+    fun `a round's boss going down after the bat is not banked`() = endless(BossKind.CACO_IMP) {
+        probe.world.getComponent(probe.batId, HealthComponent::class)!!.apply {
+            hitPoints = 0
+            alive = false
+        }
+        val before = probe.score
+
+        downTheBoss()
+
+        assertNull(screen.enmGen.bossId, "the boss should be down")
+        assertTrue(probe.score - before < STAGE_COMPLETE_BONUS, "the boss was banked")
+    }
 
     @Test
     fun `a second round's waves are tougher than the first round's`() = endless(BossKind.CACO_IMP) {

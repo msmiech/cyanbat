@@ -55,7 +55,8 @@ Individual commands, for iterating:
 ```bash
 .agents/skills/run-cyanbat/driver.sh boot          # start emulator, wait for boot
 .agents/skills/run-cyanbat/driver.sh install       # ./gradlew :app:installDebug
-.agents/skills/run-cyanbat/driver.sh start         # menu -> tap "Start Game" -> in game
+.agents/skills/run-cyanbat/driver.sh start         # menu -> "Start Game" -> its dialogs -> in game
+.agents/skills/run-cyanbat/driver.sh start Easy    # the same, on Easy or Normal rather than Hard
 .agents/skills/run-cyanbat/driver.sh shot g1       # full screenshot -> .artifacts/run-cyanbat/g1.png
 .agents/skills/run-cyanbat/driver.sh hud g1        # screenshot + cropped, readable HUD
 .agents/skills/run-cyanbat/driver.sh play 45       # drive the bat with swipes for 45s
@@ -120,6 +121,12 @@ and there are no instrumentation tests. Verify those on the emulator.
   fails with `SecurityException: Permission Denial ... not exported from uid`. Tapping "Start Game"
   on the menu is the only way in — which is why `start`
   goes through `uiautomator`.
+
+- **Start Game asks before it starts.** First how hard the run is to be ("Choose a difficulty":
+  `Easy`, `Normal`, `Hard`), then on a touch screen, until it has been answered once, how a finger
+  is to fly the bat ("How do you want to fly?": `Drag`, `Stick`). Both are dialogs inside
+  `MainActivity`, so `focus` does not move until the last is answered. `start` answers them with
+  the difficulty it is given, or Hard, and `Drag`; Settings changes the steering later.
 
 - **`monkey -c android.intent.category.LAUNCHER` destroys the game activity.**
   The usual "bring the app back to front" trick delivers a launcher intent, which resets the task to
@@ -187,8 +194,9 @@ and there are no instrumentation tests. Verify those on the emulator.
 
 - **Once stage 1 has been cleared, Start Game opens the stage select.** The unlock is persisted
   (DataStore key `highest_stage_unlocked`), so on a device that has ever beaten the jungle, `start`
-  lands on the stage select rather than in a run - follow it with
-  `tap "Stage 1: The Jungle"`, `tap "Stage 2: The Cave"` or `tap "Stage 3: The Desert"`.
+  stops on the stage select, finding no difficulty to tap - follow it with
+  `tap "Stage 1: The Jungle"`, `tap "Stage 2: The Cave"` or `tap "Stage 3: The Desert"`, and then
+  `tap "Hard"`.
   `adb shell pm clear at.smiech.cyanbat`
   resets it (and the highscores). The stage is handed to the game activity as the
   `at.smiech.cyanbat.STAGE_ID` extra.

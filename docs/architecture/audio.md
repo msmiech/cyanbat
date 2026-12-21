@@ -22,7 +22,8 @@ action. Past the tune the layers are a trap beat growing under the stage's own i
   like the fight ending at every phase. `GameScreen` feeds it at the very top of `update`, ahead of
   every early return, because the music carries on under the level-up dialog. Pause pauses it; the
   boss's death stops it dead and hands over to the victory's fanfare, and the bat's death to the
-  game over's track.
+  game over's track. That one belongs to the run while the bat falls and to `GameOverScreen` after,
+  and plays on across the change; each holds it while the player is away.
 - `StemMixer` (`:engine`, common) decodes the stems as it mixes and lands every change on the
   music's grid (`MusicGrid`, `Quantum`): a layer coming in is all the way up on the beat, one going
   out plays out its beat first. It also runs the muffle, a swept low-pass.
@@ -38,6 +39,11 @@ action. Past the tune the layers are a trap beat growing under the stage's own i
   thread. A failure also drops the JDK's list of DirectSound devices (`SoundDevices`, which the
   launcher's `--add-opens java.desktop/com.sun.media.sound` allows): the JDK reads each device's
   formats once, and one read while a device was arriving kept none, failing every line after.
+- Android's music outlives its audio service, whose restart kills every `AudioTrack`:
+  `AndroidLayeredMusic` takes a refused write for a dead track and opens another, every second until
+  one comes, in the same way. In a browser, `WebAudioDevice` starts the context on a key or a click
+  from any state but running or closed, since Safari on an iPhone or iPad has an "interrupted"
+  beside "suspended".
 - The menu's, the game over's and the victory's music go through the same mixer: `Audio.newMusic`
   is one stem at full level (`TrackMusic`), looping or played once. A track that does not loop stops
   at its end (`StemMixer.isLooping`, `hasEnded`) and starts from the top when played again.
@@ -46,7 +52,10 @@ action. Past the tune the layers are a trap beat growing under the stage's own i
   rest. Every stem is decoded every chunk, heard or not: a stem's place in the music is how far it
   has been read.
 - `GameScreen` opens its stage's music the first time it plays it and disposes it with itself, so a
-  run with music off never reads the stems and the next stage's run does not play over this one.
+  run with music off never reads the stems and the next stage's run does not play over this one. The
+  settings say music is on until the host's store has answered (`ObservedAudioSettings`), which can
+  be a frame or two into a run that Android brings back in a new process, so `update` also stops
+  music that turns out to be off (`silenceMusicIfOff`).
 - A stage's boss can be fought to a piece of its own (`StageMusic.boss`; the lagoon's Naga): as it
   arrives the stage's music is disposed and the boss's opened, with a director of its own, which
   opens it in the entrance's break, from its first note, and slams everything in on its second bar
