@@ -10,7 +10,8 @@
 # Why a driver and not a list of adb commands: three things about this app are
 # easy to get wrong and are baked in below.
 #   1. CyanBatGameActivity is not exported, so it cannot be started with
-#      `am start`. The only way in is tapping "Start Game" on the menu.
+#      `am start`. The only way in is tapping "Start Game" on the menu, and
+#      answering the dialogs it asks before a run.
 #   2. `monkey -c LAUNCHER` (the usual "bring the app back" trick) resets the
 #      task and finishes the game activity, which silently ruins any
 #      pause/resume test. `pause-resume` below covers it with a Settings window
@@ -106,9 +107,15 @@ cmd_menu() {
 
 # The game activity is NOT exported - `am start -n .../.activity.CyanBatGameActivity`
 # fails with SecurityException. Tapping the menu button is the only route in.
+#
+# Start Game asks how hard the run is to be, and then, until it has been answered once on this
+# device, how a finger is to fly the bat. Both are dialogs over the menu's activity, and the run
+# starts with the last one's answer. Dragging, the app's default, is what `play` does.
 cmd_start() {
   cmd_menu
-  cmd_tap "Start Game"
+  cmd_tap "Start Game"; sleep 2
+  cmd_tap "${1:-Hard}"; sleep 2
+  if [ -n "$(find_text "How do you want to fly?")" ]; then cmd_tap "Drag"; fi
   sleep 3
   in_game || die "did not reach the game activity (focus: $(cmd_focus))"
   log "in game: $(cmd_focus)"
@@ -252,7 +259,7 @@ case "${1:-smoke}" in
   boot)          cmd_boot ;;
   install)       cmd_install ;;
   menu)          cmd_menu ;;
-  start)         cmd_start ;;
+  start)         shift; cmd_start "$@" ;;
   tap)           shift; cmd_tap "$@" ;;
   shot)          shift; cmd_shot "$@" ;;
   hud)           shift; cmd_hud "$@" ;;

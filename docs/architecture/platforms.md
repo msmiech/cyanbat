@@ -22,7 +22,8 @@ through the engine's `Graphics`, and the host draws that into a Compose `Canvas`
       compiles none of it. AGP merges it with the libraries' own profiles - Compose, DataStore,
       coroutines - and R8 rewrites its rules to the names it gives, so a rename needs no change.
 - Desktop and the browser host a run the same way: a `ComposeGame`, drawn and driven by the engine's
-  `GameSurface`, which pauses the run when the player leaves the window. `DesktopGame` is the
+  `GameSurface`, which pauses the current screen when the player leaves the window and resumes it
+  when they come back, as Android's activity does; a paused run stays paused. `DesktopGame` is the
   desktop's, which loads its assets off the classpath and can `capture` a frame.
 - Desktop: one window swaps between `CyanBatMenu` and `GameSurface`/`DesktopGame`. It takes the
   screen by the player's `WindowMode`: a window, full screen, or borderless (not on a Mac, whose
@@ -50,15 +51,17 @@ through the engine's `Graphics`, and the host draws that into a Compose `Canvas`
   desktop's window does. The page fills the browser's window, so Settings offers no window modes,
   and the main screen has no Exit, since a page cannot close its tab (`MenuHost.onExit` is null).
     - A run's pictures and sounds are loaded synchronously on every platform, so the page fetches
-      them ahead (`WebAssets.preload`) from the index the build writes beside them
+      them ahead (`RunFiles`, over `WebAssets.preload`) from the index the build writes beside them
       (`assets/index.txt`, by `stageWebAssets`), while the player is still in the menu; a run
-      started sooner waits for them. Music is fetched as each piece is made, being 21 of the 22 MB:
-      until its stems arrive, a piece is a `PendingLayeredMusic` or `PendingMusic`, which takes
-      whatever the game asks of it and hands on the latest once they do.
+      started sooner waits for them. If they cannot be fetched, the player is back in the menu,
+      which says so (`MenuHost.startFailed`, `StartFailedDialog`), and the next run asks for them
+      again. Music is fetched as each piece is made, being 21 of the 22 MB: until its stems arrive,
+      a piece is a `PendingLayeredMusic` or `PendingMusic`, which takes whatever the game asks of it
+      and hands on the latest once they do.
     - `PageFocus` tells `GameSurface` whether the player is at the page, from the browser's own
       `focus`, `blur` and `visibilitychange`, since Compose's window info could not be seen to
       follow them. `WebAudioDevice` suspends the page's one `AudioContext` while it is hidden, and
-      starts it on the first key or click, which is when a browser lets a page make sound.
+      starts it on a key or a click, which is when a browser lets a page make sound.
     - Settings, highscores and unlocks are in the page's local storage (`WebStorage`), under the
       desktop's key names; a browser that refuses storage leaves them in memory.
     - `index.html` checks for WebAssembly's garbage collection before it loads the game, which

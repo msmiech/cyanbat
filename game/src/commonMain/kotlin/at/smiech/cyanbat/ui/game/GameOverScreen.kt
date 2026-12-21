@@ -39,6 +39,23 @@ class GameOverScreen(
     /** Only taps begun on this screen; the finger that was steering the bat does not count. */
     private val taps = TapDetector()
 
+    /** Set when leaving the app cut the game over track short, so coming back carries it on. */
+    private var musicHeld = false
+
+    override fun pause() {
+        val music = env.assets.audio.gameOverMusic
+        // Held only while still playing: one that has ended would restart from the top.
+        if (!music.isPlaying) return
+        music.pause()
+        musicHeld = true
+    }
+
+    override fun resume() {
+        if (!musicHeld) return
+        musicHeld = false
+        env.assets.audio.gameOverMusic.play()
+    }
+
     override fun update(deltaTime: Float) {
         armingTime -= deltaTime
 

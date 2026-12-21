@@ -51,6 +51,9 @@
     <string name="steering_stick">Gałka</string>
     <string name="steering_stick_description">Połóż kciuk w dowolnym miejscu i przesuwaj go w stronę, w którą CyanBat ma lecieć: pojawi się pod nim gałka. Palec nie zasłania nietoperza.</string>
 
+    <string name="dialog_start_failed_title">Nie udało się uruchomić gry</string>
+    <string name="dialog_start_failed_text">Nie udało się wczytać niektórych plików gry. Sprawdź połączenie z internetem i spróbuj ponownie.</string>
+
     <string name="dialog_help_title">Pomoc</string>
     <string name="dialog_help_controls_touch">• Lot: przeciągaj CyanBata palcem albo, jeśli wybrano gałkę w Ustawieniach, połóż kciuk w dowolnym miejscu i przesuwaj go w wybraną stronę. Działa też klawiatura lub kontroler.\n• Pauza: przesuń palcem od krawędzi lub naciśnij Wstecz. Ponowne Wstecz wraca do menu.</string>
     <string name="dialog_help_controls_desktop">• Lot: przeciągaj CyanBata myszą albo użyj strzałek lub WASD.\n• Pauza: Q. Ponowne Q wraca do menu.\n• Pełny ekran: F11 lub Alt+Enter.\n• Kontroler: działa też pad Xbox lub PlayStation.</string>

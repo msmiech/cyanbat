@@ -51,9 +51,7 @@ import at.smiech.engine.impl.WebAssets
 import at.smiech.engine.impl.WebAudio
 import at.smiech.engine.impl.WebAudioDevice
 import kotlinx.browser.document
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.MainScope
-import kotlinx.coroutines.async
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorType
 import org.jetbrains.skia.Image
@@ -64,22 +62,17 @@ import org.jetbrains.skia.ImageInfo
  * desktop's window, which swaps its content the same way.
  *
  * The page needs no files of the game's to show the menu, so it shows it at once, and fetches the
- * pictures and the sounds a run is built from meanwhile ([WebAssets]); starting a run waits for
+ * pictures and the sounds a run is built from meanwhile ([RunFiles]); starting a run waits for
  * them if they are not in yet.
  */
 fun main() {
     val assets = WebAssets()
-    val preloaded = MainScope().async {
-        // Everything but the music, which is most of the download and is fetched as it is played.
-        val files = assets.text("index.txt").lines()
-            .filter { it.isNotBlank() && !it.startsWith("music/") }
-        assets.preload(files)
-    }
+    val runFiles = RunFiles(assets, MainScope())
     val sound = WebAudioDevice()
     val focus = PageFocus()
     document.getElementById("loading")?.remove()
     ComposeViewport(document.body!!) {
-        CyanBatPage(assets, preloaded, sound, focus)
+        CyanBatPage(assets, runFiles, sound, focus)
     }
 }
 
@@ -87,7 +80,7 @@ fun main() {
 @Composable
 private fun CyanBatPage(
     assets: WebAssets,
-    preloaded: Deferred<Unit>,
+    runFiles: RunFiles,
     sound: WebAudioDevice,
     focus: PageFocus,
 ) {
@@ -97,6 +90,8 @@ private fun CyanBatPage(
     var playingStage by remember { mutableStateOf<Int?>(null) }
     // How hard it is flown, which the player chose as it started.
     var difficulty by remember { mutableStateOf(Difficulty.DEFAULT) }
+    // Whether the last run asked for could not be started, until the player has been told.
+    var startFailed by remember { mutableStateOf(false) }
     val storage = remember { WebStorage() }
     val settings =
         remember { KeyValueSettingsRepository(storage, applyLanguage = WebLocale::apply) }
@@ -122,11 +117,15 @@ private fun CyanBatPage(
     }
     val backStack = rememberMenuBackStack()
     val stage = playingStage
+    val exitToMenu = {
+        controls.releaseAll()
+        playingStage = null
+    }
     val run = rememberRun(
         stage,
         difficulty,
         assets,
-        preloaded,
+        runFiles,
         sound,
         controls,
         highscores,
@@ -134,10 +133,12 @@ private fun CyanBatPage(
         achievements,
         audioSettings,
         steeringSettings,
-    ) {
-        controls.releaseAll()
-        playingStage = null
-    }
+        onStartFailed = {
+            startFailed = true
+            exitToMenu()
+        },
+        onExitToMenu = exitToMenu,
+    )
 
     CompositionLocalProvider(LocalViewModelStoreOwner provides viewModels) {
         when {
@@ -165,6 +166,8 @@ private fun CyanBatPage(
                     },
                     // A page cannot close its own tab.
                     onExit = null,
+                    startFailed = startFailed,
+                    onStartFailedRead = { startFailed = false },
                 ),
                 backStack,
             )
@@ -177,6 +180,7 @@ private fun CyanBatPage(
  * made once the pictures and sounds are in, and the run's text read, and disposed when the player
  * goes back to the menu.
  *
+ * @param onStartFailed takes the player back to the menu, and tells them the run could not start.
  * @param onExitToMenu takes the player back to the menu.
  */
 @Composable
@@ -184,7 +188,7 @@ private fun rememberRun(
     stage: Int?,
     difficulty: Difficulty,
     assets: WebAssets,
-    preloaded: Deferred<Unit>,
+    runFiles: RunFiles,
     sound: WebAudioDevice,
     controls: ControlHandler,
     highscores: KeyValueHighscoreStore,
@@ -192,6 +196,7 @@ private fun rememberRun(
     achievements: KeyValueAchievementStore,
     audioSettings: AudioSettings,
     steeringSettings: SteeringSettings,
+    onStartFailed: () -> Unit,
     onExitToMenu: () -> Unit,
 ): ComposeGame? {
     val fonts = LocalFontFamilyResolver.current
@@ -199,11 +204,11 @@ private fun rememberRun(
         value = null
         val id = stage ?: return@produceState
         try {
-            preloaded.await()
+            runFiles.await()
         } catch (exc: Exception) {
             // Offline, or the server lacks a file: there is no run without its pictures.
             println("CyanBat: the game's files could not be fetched - $exc")
-            onExitToMenu()
+            onStartFailed()
             return@produceState
         }
         val game = ComposeGame(

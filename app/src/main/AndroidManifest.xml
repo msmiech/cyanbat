@@ -47,10 +47,12 @@
               text follows in onConfigurationChanged.
             - fontScale, layoutDirection: font size and text direction, which in-game text does not
               follow.
+            - fontWeightAdjustment: the system's bold text, from Android 12, which the run's text
+              takes up from the next run.
         -->
         <activity
             android:name=".activity.CyanBatGameActivity"
-            android:configChanges="uiMode|orientation|screenSize|smallestScreenSize|screenLayout|density|touchscreen|colorMode|keyboard|keyboardHidden|navigation|fontScale|locale|layoutDirection"
+            android:configChanges="uiMode|orientation|screenSize|smallestScreenSize|screenLayout|density|touchscreen|colorMode|keyboard|keyboardHidden|navigation|fontScale|fontWeightAdjustment|locale|layoutDirection"
             android:label="@string/in_game"
             android:screenOrientation="landscape"
             tools:ignore="DiscouragedApi" />

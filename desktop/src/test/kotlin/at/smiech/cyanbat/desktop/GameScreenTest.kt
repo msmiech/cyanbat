@@ -29,6 +29,7 @@ import at.smiech.cyanbat.service.EnemyGun
 import at.smiech.cyanbat.service.EnemySpecies
 import at.smiech.cyanbat.service.EntityFactory
 import at.smiech.cyanbat.service.StageProgression
+import at.smiech.cyanbat.ui.game.GameOverScreen
 import at.smiech.cyanbat.ui.game.GameScreen
 import at.smiech.cyanbat.util.BAT_LIGHT_FADE_SECONDS
 import at.smiech.cyanbat.util.BOSS_AFTERSHOCK_SECONDS
@@ -60,6 +61,7 @@ import at.smiech.cyanbat.util.SAND_WYRM_PLATE_SHARE
 import at.smiech.cyanbat.util.SHOT_FRAME_COUNT
 import at.smiech.cyanbat.util.SHOT_FRAME_WIDTH
 import at.smiech.cyanbat.util.STAGE_COMPLETE_ARMING_SECONDS
+import at.smiech.cyanbat.util.STAGE_COMPLETE_BONUS
 import at.smiech.cyanbat.util.STAGE_COMPLETE_DELAY_SECONDS
 import at.smiech.cyanbat.util.TICK_INITIAL
 import at.smiech.cyanbat.util.WOUND_ROWS
@@ -413,6 +415,26 @@ class GameScreenTest {
             isPlayer = true,
             pierce = pierce,
         )
+    }
+
+    /**
+     * An ordinary shot is spent on the first enemy it meets. Met on the same tick, a second one
+     * overlapping the first was hit in full by the shot already spent, as if it had pierce.
+     */
+    @Test
+    fun `a shot without pierce lands on one of two enemies that overlap`() = flight(CAVE) {
+        holdFire()
+        clearStrays(keep = emptySet())
+        val imps = listOf(1, 2).map { imp(x = 300f, y = 60f, elite = null) }
+        val hitPoints = {
+            imps.map { probe.world.getComponent(it, HealthComponent::class)!!.hitPoints }
+        }
+        val before = hitPoints()
+
+        shoot(imps.first())
+
+        val lost = before.zip(hitPoints()) { was, left -> was - left }
+        assertEquals(listOf(0, DAMAGE_PER_HIT), lost.sorted(), "what each imp lost")
     }
 
     /**
@@ -823,6 +845,88 @@ class GameScreenTest {
         assertEquals(emptyList(), hostiles(), "left in the stage after its boss")
     }
 
+    /**
+     * A bat on its way down has lost the run, whatever its last shot still brings down: it won the
+     * stage under the game over's music, and opened the next one.
+     */
+    @Test
+    fun `a dead bat's last shot fells the boss and wins nothing`() {
+        val unlocks = StageUnlockStore.InMemory(initial = CAVE)
+        val achievements = AchievementStore.InMemory()
+        flight(CAVE, stageUnlocks = unlocks, achievements = achievements) {
+            holdFire()
+            screen.enmGen.update(StageProgression.forStage(CAVE).bossTimeSeconds)
+            val boss = assertNotNull(screen.enmGen.bossId, "the boss should have arrived")
+            val transform = probe.world.getComponent(boss, TransformComponent::class)!!
+            transform.rect =
+                Rect.fromLTWH(400f, 100f, transform.rect.width, transform.rect.height)
+            probe.world.getComponent(boss, HealthComponent::class)!!.hitPoints = 1
+            downBat()
+            val score = probe.score
+
+            shoot(boss)
+
+            assertNull(screen.enmGen.bossId, "the boss should be down")
+            assertFalse(probe.stageComplete, "a dead bat won the stage")
+            assertTrue(probe.score - score < STAGE_COMPLETE_BONUS, "the stage's bonus was banked")
+            screen.present(TICK_INITIAL)
+            flyToGameOver()
+        }
+        runBlocking {
+            assertEquals(emptyMap(), unlocks.clears.first(), "a clear was recorded")
+            assertEquals(CAVE, unlocks.highestUnlocked.first(), "the next stage was opened")
+            assertEquals(setOf(Achievement.FIRST_FALL), achievements.unlocked.first())
+        }
+    }
+
+    /**
+     * A shot in the air can still buy a level for a bat that has just died. The offer it opened
+     * held the fall until the player had picked something for a run already lost.
+     */
+    @Test
+    fun `a level reached as the bat falls is not offered`() = flight(CAVE) {
+        holdFire()
+        downBat()
+        val level = probe.level
+        while (probe.level == level) {
+            assertNull(game.currentScreen, "the run ended before a level was reached")
+            shoot(imp(x = 500f, y = 60f, elite = ElitePalette.VENOM, hitPoints = 1))
+        }
+
+        flyToGameOver()
+
+        assertEquals(emptyList(), probe.offer, "a power-up was offered to a dead bat")
+    }
+
+    /** Takes the bat down: a hit from dead, with an enemy's shot already inside it. */
+    private fun Flight.downBat() {
+        spendGrace()
+        val health = probe.world.getComponent(probe.batId, HealthComponent::class)!!
+        health.hitPoints = 1
+        val bat = batRect()
+        val shot = assets.graphics.shot
+        EntityFactory(probe.world).createShot(
+            x = bat.centerX,
+            y = bat.centerY,
+            width = SHOT_FRAME_WIDTH.toFloat(),
+            height = shot.height.toFloat(),
+            pixmap = shot,
+            isPlayer = false,
+        )
+        screen.update(TICK_INITIAL * 1.5f)
+        assertFalse(health.alive, "the bat should be dead")
+    }
+
+    /** Lets a dead bat fall out of the frame, which ends the run. */
+    private fun Flight.flyToGameOver() {
+        var left = (3f / FRAME_SECONDS).toInt()
+        while (game.currentScreen == null) {
+            assertTrue(left-- > 0, "the run never ended")
+            screen.update(FRAME_SECONDS)
+        }
+        assertTrue(game.currentScreen is GameOverScreen, "it ended on ${game.currentScreen}")
+    }
+
     /** The stage select's stars come from here: the stage, and how hard it was won. */
     @Test
     fun `a stage won records its clear on the run's difficulty`() {
@@ -935,6 +1039,31 @@ class GameScreenTest {
         )
         try {
             assertEquals(CAVE + 1, next.currentStage.id)
+        } finally {
+            next.dispose()
+        }
+    }
+
+    /**
+     * There is nothing to pause on the overlay, but a pause pressed there was left for the next
+     * stage to read, which opened behind its own pause screen.
+     */
+    @Test
+    fun `a pause pressed on the overlay does not pause the next stage`() = flight(CAVE) {
+        downBoss()
+        fly(STAGE_COMPLETE_DELAY_SECONDS + STAGE_COMPLETE_ARMING_SECONDS + 0.1f)
+        game.controlHandler.onButtonPress(GameButton.PAUSE)
+        screen.update(FRAME_SECONDS)
+        game.controlHandler.onButtonPress(GameButton.CONFIRM)
+        screen.update(FRAME_SECONDS)
+
+        val next = assertNotNull(
+            game.currentScreen as? GameScreen,
+            "the overlay did not take the player on"
+        )
+        try {
+            repeat(10) { next.update(FRAME_SECONDS) }
+            assertTrue(next.enmGen.elapsedSeconds > 0f, "the next stage opened paused")
         } finally {
             next.dispose()
         }
@@ -2302,6 +2431,29 @@ class GameScreenTest {
             val earned = runBlocking { achievements.unlocked.first() }
             assertTrue(Achievement.STAGE_2 in earned, "earned $earned")
             assertFalse(Achievement.UNTOUCHABLE in earned, "earned $earned")
+            assertFalse(Achievement.NOTHING_GETS_PAST in earned, "earned $earned")
+        }
+    }
+
+    /**
+     * Frozen partway through a loop, an enemy can be headed back into the frame as the scenery
+     * carries it out: gone past the bat like any other, though the lifetime cull never sees it go.
+     */
+    @Test
+    fun `an enemy that drifts away frozen got away too`() {
+        val achievements = AchievementStore.InMemory()
+        flight(CAVE, achievements = achievements) {
+            holdFire()
+            clearStrays(keep = emptySet())
+            val imp = imp(x = -27f, y = 40f, elite = null)
+            probe.world.getComponent(imp, VelocityComponent::class)!!.velocity = Vector2(3f, 0f)
+            FrostSystem.freeze(probe.world, imp, FROST_SECONDS)
+            repeat(5) { screen.update(TICK_INITIAL) }
+            assertNull(probe.world.getComponent(imp, FrostComponent::class), "still in the stage")
+
+            winTheStage()
+            val earned = runBlocking { achievements.unlocked.first() }
+            assertTrue(Achievement.UNTOUCHABLE in earned, "earned $earned")
             assertFalse(Achievement.NOTHING_GETS_PAST in earned, "earned $earned")
         }
     }

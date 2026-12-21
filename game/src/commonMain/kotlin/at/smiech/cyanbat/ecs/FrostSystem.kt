@@ -35,9 +35,14 @@ class FrostComponent(var seconds: Float = 0f) : Component {
  * Add it after the movement and before the collisions, so a frozen enemy is met
  * where it drifted to.
  *
+ * @param onLeave told of each enemy that drifts off the left still frozen, just before it goes, as
+ *   the lifetime cull tells of what it takes.
  * @param onThaw called as each enemy thaws, to restore its pace, which depends on its wounds.
  */
-class FrostSystem(private val onThaw: (EntityId) -> Unit) : GameSystem() {
+class FrostSystem(
+    private val onLeave: ((EntityId) -> Unit)? = null,
+    private val onThaw: (EntityId) -> Unit,
+) : GameSystem() {
     private lateinit var frosts: ComponentMapper<FrostComponent>
     private lateinit var transforms: ComponentMapper<TransformComponent>
     private lateinit var paces: ComponentMapper<PaceComponent>
@@ -72,7 +77,10 @@ class FrostSystem(private val onThaw: (EntityId) -> Unit) : GameSystem() {
             transform.rect = transform.rect.offset(FROST_DRIFT, 0f)
             // Removed once it drifts off the left: the lifetime cull only takes what travels that
             // way, and something frozen mid-loop can be pointing back the way it came.
-            if (transform.rect.right < 0f) world.removeEntity(id)
+            if (transform.rect.right < 0f) {
+                onLeave?.invoke(id)
+                world.removeEntity(id)
+            }
         }
     }
 

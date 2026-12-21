@@ -59,6 +59,10 @@
     <string name="steering_stick">Stick</string>
     <string name="steering_stick_description">Put a thumb down anywhere and push it the way CyanBat should fly: a stick appears under it. Your finger stays clear of the bat.</string>
 
+    <!-- What the browser's game says when a run's files could not be fetched. -->
+    <string name="dialog_start_failed_title">Could not start the game</string>
+    <string name="dialog_start_failed_text">Some of the game's files could not be loaded. Check your connection and try again.</string>
+
     <string name="dialog_help_title">Help</string>
     <!-- Controls differ per platform; Platform.kt picks the one to show above the rest. -->
     <string name="dialog_help_controls_touch">• Fly: drag CyanBat with your finger, or, if you chose the stick in Settings, put a thumb down anywhere and push it the way to go. A keyboard or controller works too.\n• Pause: swipe or press Back. Back again quits to the menu.</string>

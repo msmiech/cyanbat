@@ -75,6 +75,14 @@ class MenuHost(
      * by snapshot state, it redraws what reads it as it changes.
      */
     val inputMethod: () -> InputMethod = { InputMethod.TOUCH },
+    /**
+     * Whether the last run asked for could not be started, which the menu then says, for a host
+     * whose runs can fail to: a page has its pictures to fetch first, over a connection that can
+     * drop.
+     */
+    val startFailed: Boolean = false,
+    /** Called once the player has been told of [startFailed], for the host to clear it. */
+    val onStartFailedRead: () -> Unit = {},
 )
 
 /** The room between a menu screen's edge and what is on it. */
@@ -198,6 +206,7 @@ fun CyanBatMenu(
                     },
                 )
             }
+            if (host.startFailed) StartFailedDialog(onDismiss = host.onStartFailedRead)
         }
     }
 }
