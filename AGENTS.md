@@ -182,6 +182,8 @@ change difficulty by device.
   the test fakes updated.
 - **The dark is built for old phones**: about 0.2 ms a frame on the UI thread. Measure before and
   after touching it.
+- **The wreckage is for the eye alone.** Debris, blood, scars, knocks and the camera's shake never
+  move a collision box, hurt or block anything; see The wreckage in rendering.md.
 - **A creature's sheet is three rows tall** (`WOUND_ROWS`). Its sprite sets `srcHeight` to one row,
   and anything sized off the sheet divides by the rows.
 - **Music is never MP3.** Stems and tracks are IMA ADPCM WAVs decoded in common code, effects plain

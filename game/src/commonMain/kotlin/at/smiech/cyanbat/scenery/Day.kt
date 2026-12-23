@@ -1,6 +1,7 @@
 package at.smiech.cyanbat.scenery
 
 import at.smiech.engine.EngineColors
+import at.smiech.engine.ecs.LightingSystem
 
 /**
  * The day a stage is flown through under a drawn sky: how the sky, sun, moon and stars look at any
@@ -100,6 +101,26 @@ interface Day {
     /** Where the moon's top left corner is, as it rises or sets. */
     fun moonX(position: Float): Float
     fun moonY(position: Float): Float
+
+    /**
+     * How dark the land is, 0 in daylight to 1 at the dead of night: how far the stage's dark has
+     * fallen, and how much of the lights in it show.
+     */
+    fun darkness(position: Float): Float
+
+    /** The light left where nothing else reaches at the dead of night. */
+    val nightAmbient: Int
+
+    /** The light where nothing else reaches: daylight by day, [nightAmbient] by night. */
+    fun ambient(position: Float): Int {
+        val dark = darkness(position)
+        // Daylight exactly, not a hair under it, so the dark costs nothing by day.
+        if (dark <= 0.002f) return LightingSystem.DAYLIGHT
+        return EngineColors.lerp(LightingSystem.DAYLIGHT, nightAmbient, dark)
+    }
+
+    /** How much the air over the ground shimmers with heat, 0..1. None by default. */
+    fun heatHaze(position: Float): Float = 0f
 
     // --- the reel --------------------------------------------------------------------------------
 

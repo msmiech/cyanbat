@@ -24,11 +24,16 @@ codebase.
   screen size, with the HUD's text smooth over it.
 - **Entity Component System**: `:engine`'s ECS decouples game logic from data, so behavior is
   composed from components rather than an inheritance hierarchy.
-- **2D lighting**: the cave is lit by point lights - the bat, its shots and the flare of every hit,
-  the blasts - with hard shadows cast from each sprite's own outline, and a glint of each light
-  along the edge of whatever it falls on. The light is worked out on the CPU at half the frame's
-  resolution, a few native blits a light, and laid over the frame in one GPU draw, so it stays on
-  the pixel grid and cheap on old phones.
+- **2D lighting**: the cave, the jungle's shade and every night are lit by point lights - the bat,
+  its shots and the flare of every hit, the blasts - with hard shadows cast from each sprite's own
+  outline, and a glint of each light along the edge of whatever it falls on. The light is worked out
+  on the CPU at half the frame's resolution, a few native blits a light, and laid over the frame in
+  one GPU draw, so it stays on the pixel grid and cheap on old phones.
+- **Weight and wreckage**: a shot burns its mark where it struck and knocks chips off, rocks and
+  creatures come apart at the joints - wings, claws, the halves of a shell - and the pieces fall,
+  bounce and pile up on whatever is under them, or splash into the sea. What bleeds, bleeds in its
+  own color, green for a beetle, red for a shark, violet for an imp; Settings → Blood turns it off.
+  All of it is for the eye: nothing in it changes a run.
 - **Value class optimization**: `Vector2` is a bit-packed value class, so movement math allocates
   nothing in the game loop.
 - **Sub-pixel precision**: geometry is float-based, and the frame loop clamps its delta so a resume

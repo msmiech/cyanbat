@@ -60,6 +60,16 @@ class DataStoreSettingsRepositoryTest {
         assertTrue(settings.isSoundEnabled.first())
     }
 
+    @Test
+    fun `blood is on until it is turned off and then stays off`() = runBlocking {
+        val settings = DataStoreSettingsRepository(dataStore)
+        assertTrue(settings.isBloodEnabled.first())
+
+        settings.setBloodEnabled(false)
+
+        assertFalse(settings.isBloodEnabled.first())
+    }
+
     /** Before the setting existed the menu was always light; now it follows the system until chosen. */
     @Test
     fun `the theme follows the system for settings saved before it existed`() = runBlocking {

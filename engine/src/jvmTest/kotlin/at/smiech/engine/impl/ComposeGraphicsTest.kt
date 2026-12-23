@@ -498,6 +498,73 @@ class ComposeGraphicsTest {
     }
 
     /**
+     * A shift moves the whole of what is drawn in it by whole frame pixels, and leaves no bare
+     * strip at the edges it moves away from, only what stood there before.
+     */
+    @Test
+    fun `a shift moves the frame on the grid and leaves no edge bare`() {
+        val plain = graphics(64, 48).apply { drawScene() }.render(1f)
+        val shifted = graphics(64, 48).apply {
+            clear(BACKGROUND)
+            drawShifted(3, -2) { drawScene(clear = false) }
+        }
+        val small = shifted.render(1f)
+        for ((x, y) in small.pixels()) {
+            if (x < 3 || y >= 46) continue
+            assertEquals(plain[x - 3, y + 2], small[x, y], "pixel ($x, $y)")
+        }
+        val large = shifted.render(3f)
+        for (y in 0 until large.height) for (x in 0 until large.width) {
+            assertEquals(large[x - x % 3, y - y % 3], large[x, y], "view pixel ($x, $y)")
+        }
+        val filled = graphics(64, 48).apply {
+            clear(EngineColors.BLACK)
+            drawShifted(3, -2) { drawRect(0, 0, 64, 48, BACKGROUND) }
+        }.render(1f)
+        assertTrue(filled.pixels().all { (x, y) -> filled[x, y] == BACKGROUND }, "a bare edge")
+    }
+
+    /** The run is shaken with its scenery shimmering: a warp inside a shift moves along with it. */
+    @Test
+    fun `a warp inside a shift is moved with the rest`() {
+        val offsets = IntArray(48) { it / 5 % 3 - 1 }
+        fun ComposeGraphics.scene() {
+            drawWarped(offsets) { drawScene(clear = false) }
+            drawRect(40, 30, 6, 6, EngineColors.WHITE)
+        }
+
+        val plain = graphics(64, 48).apply { clear(BACKGROUND); scene() }.render(1f)
+        val shifted = graphics(64, 48).apply {
+            clear(BACKGROUND)
+            drawShifted(2, 3) { scene() }
+        }.render(1f)
+        for ((x, y) in shifted.pixels()) {
+            if (x < 2 || y < 3) continue
+            assertEquals(plain[x - 2, y - 3], shifted[x, y], "pixel ($x, $y)")
+        }
+    }
+
+    /** A glow only ever adds light, most at its middle and none past its reach, on the grid. */
+    @Test
+    fun `a glow brightens round its middle on the grid`() {
+        val gray = 0xFF404040.toInt()
+        val glowing = graphics(64, 48).apply {
+            clear(gray)
+            drawGlow(30, 24, 12, 0xFFFF8040.toInt(), 1f)
+        }
+        val small = glowing.render(1f)
+        for ((x, y) in small.pixels()) {
+            assertTrue(green(small[x, y]) >= green(gray), "pixel ($x, $y) was darkened")
+        }
+        assertTrue(green(small[30, 24]) > green(small[37, 24]), "it is no brighter in the middle")
+        assertEquals(gray, small[30 + 14, 24], "it reaches past its radius")
+        val large = glowing.render(3f)
+        for (y in 0 until large.height) for (x in 0 until large.width) {
+            assertEquals(large[x - x % 3, y - y % 3], large[x, y], "view pixel ($x, $y)")
+        }
+    }
+
+    /**
      * Everything the grid tests draw, laid out apart so that nothing translucent overlaps anything
      * but the background: a sprite, a magnified one, a fade, a flash, a turned sprite with its flash,
      * a translucent rectangle, a pixel, an oval, an outline, a line, and a dithered sprite and a

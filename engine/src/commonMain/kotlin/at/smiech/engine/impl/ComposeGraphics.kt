@@ -184,6 +184,7 @@ class ComposeGraphics(
 
     /** Every light requested so far, by radius and then color, rendered once; see [lightSprite]. */
     private var lightSprites = arrayOfNulls<ArrayList<TintedLight>>(64)
+    private val glowSprites = HashMap<Int, ArrayList<TintedLight>>()
 
     /** Frames' first lights, each pre-composited over the dark; see [darkLightSprite]. */
     private val darkLights = ArrayList<DarkLight>(2)
@@ -582,6 +583,35 @@ class ComposeGraphics(
         ints[at + 1] = intCount
     }
 
+    /**
+     * Records what [draw] draws as the body of a shift, to be drawn from the same commands moved,
+     * and again unmoved for the edges that leaves bare; see [drawShift].
+     */
+    override fun drawShifted(dx: Int, dy: Int, draw: () -> Unit) {
+        if (dx == 0 && dy == 0) return draw()
+        reserve(SHIFT_HEADER)
+        val at = intCount
+        ints[intCount++] = SHIFT
+        ints[intCount++] = 0
+        ints[intCount++] = dx
+        ints[intCount++] = dy
+        draw()
+        ints[at + 1] = intCount
+    }
+
+    /** Laid straight onto the frame, at the lights' resolution; see [glowSprite]. */
+    override fun drawGlow(centerX: Int, centerY: Int, radius: Int, color: Int, strength: Float) {
+        val cells = (radius + LIGHT_CELL / 2) / LIGHT_CELL
+        if (cells <= 0 || strength <= 0f) return
+        val size = 2 * cells + 1
+        val recorded = image(
+            GLOW, glowSprite(cells, color), 0, 0, size, size,
+            centerX - cells * LIGHT_CELL, centerY - cells * LIGHT_CELL,
+            size * LIGHT_CELL, size * LIGHT_CELL, 1,
+        )
+        if (recorded) addFloat(strength.coerceAtMost(1f))
+    }
+
     override fun drawString(s: String?, x: Int, y: Int, fontSize: Int, col: Int) {
         if (s != null) text(s, x, y, fontSize, col, outline = 0, outlined = false)
     }
@@ -797,7 +827,19 @@ class ComposeGraphics(
                     i += IMAGE_LENGTH + 1
                 }
 
+                GLOW -> {
+                    val strength = floats[floatAt++]
+                    val image = refs[refAt++] as ImageBitmap
+                    if (blitMeets(i, left, top, right, bottom)) {
+                        glowPaint.alpha = strength
+                        drawImage(canvas, image, i, glowPaint)
+                    }
+                    i += IMAGE_LENGTH
+                }
+
                 WARP -> i = drawWarp(scope, i)
+
+                SHIFT -> i = drawShift(scope, i)
 
                 else -> error("Unknown drawing command ${ints[i]} at $i")
             }
@@ -837,8 +879,41 @@ class ComposeGraphics(
     }
 
     /**
+     * Draws the shift recorded at [at] (see [drawShifted]) and returns where the commands after it
+     * start: its body moved, and then unmoved in the strips along the edges it moved away from.
+     * Those are a few pixels wide, and little of the body reaches into them.
+     */
+    private fun drawShift(scope: DrawScope, at: Int): Int {
+        val end = ints[at + 1]
+        val dx = ints[at + 2]
+        val dy = ints[at + 3]
+        val body = at + SHIFT_HEADER
+        val bodyFloats = floatAt
+        val bodyRefs = refAt
+        val left = maxOf(dx, 0)
+        val top = maxOf(dy, 0)
+        val right = width + minOf(dx, 0)
+        val bottom = height + minOf(dy, 0)
+        drawWarpRun(scope, body, end, top, bottom, left, right, dx, dy)
+        if (dx != 0) {
+            floatAt = bodyFloats
+            refAt = bodyRefs
+            val bare = if (dx > 0) 0 else right
+            drawWarpRun(scope, body, end, 0, height, bare, bare + abs(dx), 0)
+        }
+        if (dy != 0) {
+            floatAt = bodyFloats
+            refAt = bodyRefs
+            val bare = if (dy > 0) 0 else bottom
+            drawWarpRun(scope, body, end, bare, bare + abs(dy), left, right, 0)
+        }
+        return end
+    }
+
+    /**
      * The warp's body from [from] to [to], drawn into the rows from [top] to [bottom] and the
-     * columns from [left] to [right] of the frame, moved [shift] frame pixels to the right.
+     * columns from [left] to [right] of the frame, moved [shift] frame pixels to the right, and
+     * [down] frame pixels down for a picture that is shifted whole.
      */
     private fun drawWarpRun(
         scope: DrawScope,
@@ -849,12 +924,13 @@ class ComposeGraphics(
         left: Int,
         right: Int,
         shift: Int,
+        down: Int = 0,
     ) {
         val canvas = scope.drawContext.canvas
         canvas.save()
         canvas.clipRect(left.toFloat(), top.toFloat(), right.toFloat(), bottom.toFloat())
-        canvas.translate(shift.toFloat(), 0f)
-        replay(scope, from, to, left - shift, top, right - shift, bottom)
+        canvas.translate(shift.toFloat(), down.toFloat())
+        replay(scope, from, to, left - shift, top - down, right - shift, bottom - down)
         canvas.restore()
     }
 
@@ -1218,6 +1294,20 @@ class ComposeGraphics(
             lightSprites.copyOf(maxOf(radius + 1, lightSprites.size * 2))
         val tinted =
             lightSprites[radius] ?: ArrayList<TintedLight>(2).also { lightSprites[radius] = it }
+        return tintedSprite(tinted, radius, color, glow = false)
+    }
+
+    /** As [lightSprite], thinning from its very middle as a glow does; see [drawGlow]. */
+    private fun glowSprite(radius: Int, color: Int): ImageBitmap =
+        tintedSprite(glowSprites.getOrPut(radius) { ArrayList(4) }, radius, color, glow = true)
+
+    /** The picture of [radius] in [color] among those [tinted] already, painted if it is not. */
+    private fun tintedSprite(
+        tinted: ArrayList<TintedLight>,
+        radius: Int,
+        color: Int,
+        glow: Boolean
+    ): ImageBitmap {
         val rgb = color or OPAQUE
         for (i in tinted.indices) {
             if (tinted[i].color == rgb) return tinted[i].image
@@ -1226,7 +1316,8 @@ class ComposeGraphics(
         val size = 2 * radius + 1
         val image = ImageBitmap(size, size)
         val canvas = Canvas(image)
-        val rings = Lighting.rings(radius)
+        val rings =
+            if (glow) Lighting.rings(radius, Lighting::glowFalloff) else Lighting.rings(radius)
         for (i in rings.indices step 2) {
             val ring = rings[i]
             ringPaint.color = Color(rgb).copy(alpha = rings[i + 1] / 255f)
@@ -1619,6 +1710,8 @@ class ComposeGraphics(
         private const val LIGHT = 9
         private const val GLINT = 10
         private const val WARP = 11
+        private const val GLOW = 12
+        private const val SHIFT = 13
 
         /**
          * Frame pixels per pixel of the light picture, each way. Half resolution
@@ -1636,6 +1729,9 @@ class ComposeGraphics(
 
         /** A warp's opcode, where its body ends and how many runs it has, ahead of the runs. */
         private const val WARP_HEADER = 3
+
+        /** A shift's opcode, where its body ends, and how far it moves across and down. */
+        private const val SHIFT_HEADER = 4
 
         /** How many light colors [tint] keeps a filter for. */
         private const val MAX_TINTS = 32

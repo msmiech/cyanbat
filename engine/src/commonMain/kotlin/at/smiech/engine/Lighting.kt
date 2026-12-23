@@ -261,12 +261,12 @@ class Lighting {
          * than the one outside it, so a pixel's brightness is its innermost ring's:
          * [falloff] at its distance, rounded to one of [BANDS] steps.
          */
-        fun rings(radius: Int): IntArray {
+        fun rings(radius: Int, falloff: (Float) -> Float = ::falloff): IntArray {
             val rings = IntArray(2 * BANDS)
             var count = 0
             for (band in 1..BANDS) {
                 // Up to here the light is nearer this band's brightness than the band below's.
-                val reach = radius * reachOf((band - 0.5f) / BANDS)
+                val reach = radius * reachOf((band - 0.5f) / BANDS, falloff)
                 // The circle r + 1/2 pixels out from the light's center is the
                 // nearest to that reach.
                 val ringRadius = (reach - 0.5f).roundToInt()
@@ -293,8 +293,18 @@ class Lighting {
             return 1f - s * s * (3f - 2f * s)
         }
 
+        /**
+         * How bright the glow in the air round a light is, [t] of the way out: brightest at the
+         * very middle and thinning all the way, where a light itself holds and then falls. A glow
+         * that held would read as a disc with an edge.
+         */
+        fun glowFalloff(t: Float): Float {
+            val left = (1f - t).coerceIn(0f, 1f)
+            return left * left
+        }
+
         /** Where [falloff] reaches [brightness], found by bisection since it only decreases. */
-        private fun reachOf(brightness: Float): Float {
+        private fun reachOf(brightness: Float, falloff: (Float) -> Float): Float {
             var near = 0f
             var far = 1f
             repeat(24) {

@@ -71,6 +71,7 @@ class KeyValueSettingsRepository(
     private val music = MutableStateFlow(storage.getBoolean(KEY_MUSIC, true))
     private val sound = MutableStateFlow(storage.getBoolean(KEY_SOUND, true))
     private val vibration = MutableStateFlow(storage.getBoolean(KEY_VIBRATION, true))
+    private val blood = MutableStateFlow(storage.getBoolean(KEY_BLOOD, true))
     private val display = MutableStateFlow(DisplayMode.fromName(storage.get(KEY_DISPLAY_MODE)))
     private val window = MutableStateFlow(WindowMode.fromName(storage.get(KEY_WINDOW_MODE)))
     private val theme = MutableStateFlow(ThemeMode.fromName(storage.get(KEY_THEME_MODE)))
@@ -83,6 +84,7 @@ class KeyValueSettingsRepository(
     override val isMusicEnabled: Flow<Boolean> = music.asStateFlow()
     override val isSoundEnabled: Flow<Boolean> = sound.asStateFlow()
     override val isVibrationEnabled: Flow<Boolean> = vibration.asStateFlow()
+    override val isBloodEnabled: Flow<Boolean> = blood.asStateFlow()
     override val displayMode: Flow<DisplayMode> = display.asStateFlow()
     override val windowMode: Flow<WindowMode> = window.asStateFlow()
     override val themeMode: Flow<ThemeMode> = theme.asStateFlow()
@@ -108,6 +110,11 @@ class KeyValueSettingsRepository(
     override suspend fun setVibrationEnabled(enabled: Boolean) {
         storage.put(KEY_VIBRATION, enabled.toString())
         vibration.value = enabled
+    }
+
+    override suspend fun setBloodEnabled(enabled: Boolean) {
+        storage.put(KEY_BLOOD, enabled.toString())
+        blood.value = enabled
     }
 
     override suspend fun setDisplayMode(mode: DisplayMode) {
@@ -151,6 +158,7 @@ class KeyValueSettingsRepository(
         const val KEY_MUSIC = "music_enabled"
         const val KEY_SOUND = "sound_enabled"
         const val KEY_VIBRATION = "vibration_enabled"
+        const val KEY_BLOOD = "blood_enabled"
         const val KEY_DISPLAY_MODE = "display_mode"
         const val KEY_WINDOW_MODE = "window_mode"
         const val KEY_THEME_MODE = "theme_mode"

@@ -11,8 +11,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * What [PreferencesSettingsRepository] keeps of the window and of the difficulty, and what a new
- * player starts in.
+ * What [PreferencesSettingsRepository] keeps of the window, of the difficulty and of whether
+ * creatures bleed, and what a new player starts in.
  */
 class PreferencesSettingsRepositoryTest {
 
@@ -57,6 +57,15 @@ class PreferencesSettingsRepositoryTest {
         settings().setWindowMode(WindowMode.WINDOWED)
 
         assertEquals(WindowMode.BORDERLESS, settings().lastFullScreenMode)
+    }
+
+    @Test
+    fun `creatures bleed until the player turns it off for good`() = runBlocking {
+        assertEquals(true, settings().isBloodEnabled.first())
+
+        settings().setBloodEnabled(false)
+
+        assertEquals(false, settings().isBloodEnabled.first())
     }
 
     @Test

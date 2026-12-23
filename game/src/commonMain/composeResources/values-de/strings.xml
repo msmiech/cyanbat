@@ -66,6 +66,7 @@
     <string name="settings_music_title">Musik</string>
     <string name="settings_sound_title">Soundeffekte</string>
     <string name="settings_vibration_title">Vibration</string>
+    <string name="settings_blood_title">Blut</string>
     <string name="settings_stick_title">Stick auf dem Bildschirm</string>
     <string name="settings_stick_sensitivity_title">Empfindlichkeit des Sticks</string>
     <string name="stick_sensitivity_low">Niedrig</string>

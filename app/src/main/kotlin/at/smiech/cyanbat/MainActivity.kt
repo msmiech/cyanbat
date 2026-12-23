@@ -45,6 +45,7 @@ import kotlin.math.abs
 internal val PREFS_KEY_MUSIC = booleanPreferencesKey("music_enabled")
 internal val PREFS_KEY_SOUNDS = booleanPreferencesKey("sounds_enabled")
 internal val PREFS_KEY_VIBRATION = booleanPreferencesKey("vibration_enabled")
+internal val PREFS_KEY_BLOOD = booleanPreferencesKey("blood_enabled")
 
 /** Stored by name, so reordering or adding modes cannot turn one player's choice into another. */
 internal val PREFS_KEY_DISPLAY_MODE = stringPreferencesKey("display_mode")

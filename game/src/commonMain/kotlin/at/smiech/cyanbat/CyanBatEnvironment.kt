@@ -1,6 +1,7 @@
 package at.smiech.cyanbat
 
 import at.smiech.cyanbat.data.AudioSettings
+import at.smiech.cyanbat.data.BloodSettings
 import at.smiech.cyanbat.data.SteeringSettings
 import at.smiech.cyanbat.resource.GameAssets
 import at.smiech.cyanbat.resource.GameText
@@ -26,6 +27,8 @@ class CyanBatEnvironment(
     val audioSettings: AudioSettings = AudioSettings.AllEnabled,
     /** Whether a finger drags the bat or works a stick on the screen; read every tick. */
     val steeringSettings: SteeringSettings = SteeringSettings.Default,
+    /** Whether creatures bleed; read at every blow. */
+    val bloodSettings: BloodSettings = BloodSettings.Default,
     /**
      * Whether the run draws a pause button, and the pause screen a Quit button: for a platform
      * with no Back for the player to pause and quit with, and no keys they are sure to have (iOS).

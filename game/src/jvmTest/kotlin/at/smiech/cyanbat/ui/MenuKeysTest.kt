@@ -218,9 +218,10 @@ class MenuKeysTest {
         press(Key.Spacebar)
         assertFalse(menu.settings.music.value, "Space did not turn the music off")
 
-        // Down past Sounds, Vibration, the theme and the language to the display: the window's
-        // segments, which only the desktop has, then the choices Stretch, Black bars, Ambient bars.
-        press(Key.DirectionDown, times = 5)
+        // Down past Sounds, Vibration, Blood, the theme and the language to the display: the
+        // window's segments, which only the desktop has, then the choices Stretch, Black bars,
+        // Ambient bars.
+        press(Key.DirectionDown, times = 6)
         cursorOn("Window")
         press(Key.DirectionRight)
         cursorOn("Fullscreen")
@@ -237,8 +238,12 @@ class MenuKeysTest {
     fun `the theme's segments take the cursor one at a time`() = menu { menu ->
         press(Key.DirectionDown, times = 2)
         press(Key.Enter)
-        // Down past Sounds and Vibration.
+        // Down past Sounds and Vibration to Blood, and on.
         press(Key.DirectionDown, times = 3)
+        cursorOn("Blood")
+        press(Key.Enter)
+        assertFalse(menu.settings.blood.value, "Enter did not turn the blood off")
+        press(Key.DirectionDown)
         cursorOn("System")
         press(Key.DirectionRight)
         cursorOn("Dark")
@@ -256,7 +261,7 @@ class MenuKeysTest {
     fun `the language's segments take the cursor one at a time`() = menu { menu ->
         press(Key.DirectionDown, times = 2)
         press(Key.Enter)
-        press(Key.DirectionDown, times = 4)
+        press(Key.DirectionDown, times = 5)
         // Down from the theme's System lands on the segment under it, the language row being longer.
         cursorOn("English")
         press(Key.DirectionLeft)
@@ -267,7 +272,7 @@ class MenuKeysTest {
         press(Key.Enter)
         assertEquals(AppLanguage.GERMAN, menu.settings.chosenLanguage.value)
         cursorOn("Music")
-        press(Key.DirectionDown, times = 6)
+        press(Key.DirectionDown, times = 7)
         cursorOn("Stretch to fit screen")
     }
 
@@ -474,8 +479,8 @@ class MenuKeysTest {
             assertEquals(TouchSteering.STICK, menu.settings.steering.value)
             press(Key.Enter)
             assertEquals(TouchSteering.DRAG, menu.settings.steering.value)
-            // And on down to the theme, as before.
-            press(Key.DirectionDown)
+            // And on down past Blood to the theme, as before.
+            press(Key.DirectionDown, times = 2)
             cursorOn("System")
         }
 
@@ -496,9 +501,9 @@ class MenuKeysTest {
             cursorOn("High")
             press(Key.Enter)
             assertEquals(StickSensitivity.HIGH, menu.settings.sensitivity.value)
-            // And on down to the theme, to the segment under it.
+            // And on down to the blood.
             press(Key.DirectionDown)
-            cursorOn("Light")
+            cursorOn("Blood")
         }
 
     @Test

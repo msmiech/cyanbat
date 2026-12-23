@@ -79,6 +79,8 @@
     <string name="settings_music_title">Music</string>
     <string name="settings_sound_title">Sounds</string>
     <string name="settings_vibration_title">Vibration</string>
+    <!-- A switch: off, creatures come apart without any. -->
+    <string name="settings_blood_title">Blood</string>
     <!-- A switch, offered on a touch screen only: on flies the bat by the stick, off by dragging it. -->
     <string name="settings_stick_title">On-screen stick</string>
     <!-- How far the stick has to be pushed for full speed; offered while the stick is on. -->

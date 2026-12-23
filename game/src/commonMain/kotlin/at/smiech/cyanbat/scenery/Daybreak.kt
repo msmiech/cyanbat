@@ -1,5 +1,6 @@
 package at.smiech.cyanbat.scenery
 
+import at.smiech.cyanbat.util.LAGOON_NIGHT_AMBIENT
 import at.smiech.cyanbat.scenery.Daybreak.SKY_POSITIONS
 
 
@@ -109,6 +110,11 @@ object Daybreak : Day {
 
     /** Up through the night, gone before the sun rises. */
     override fun moonlight(position: Float): Float = 1f - smoothstep(0.2f, 0.36f, position)
+
+    /** Whole at the stage's start, lifted by the time the sun shows. */
+    override fun darkness(position: Float): Float = 1f - smoothstep(0.1f, 0.34f, position)
+
+    override val nightAmbient: Int get() = LAGOON_NIGHT_AMBIENT
 
     /** Setting behind the bat, low over the sea on the left, as the dawn comes up ahead. */
     private const val MOON_START_X = 128f

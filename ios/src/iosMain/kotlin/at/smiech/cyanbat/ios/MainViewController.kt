@@ -26,11 +26,13 @@ import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import at.smiech.cyanbat.CyanBatEnvironment
 import at.smiech.cyanbat.Difficulty
 import at.smiech.cyanbat.data.AudioSettings
+import at.smiech.cyanbat.data.BloodSettings
 import at.smiech.cyanbat.data.KeyValueAchievementStore
 import at.smiech.cyanbat.data.KeyValueHighscoreStore
 import at.smiech.cyanbat.data.KeyValueSettingsRepository
 import at.smiech.cyanbat.data.KeyValueStageUnlockStore
 import at.smiech.cyanbat.data.ObservedAudioSettings
+import at.smiech.cyanbat.data.ObservedBloodSettings
 import at.smiech.cyanbat.data.ObservedHaptics
 import at.smiech.cyanbat.data.ObservedSteeringSettings
 import at.smiech.cyanbat.data.SteeringSettings
@@ -102,6 +104,7 @@ private fun CyanBatApp(assets: IosAssets, sound: IosAudioDevice, focus: AppFocus
     val scope = rememberCoroutineScope()
     val audioSettings = remember(scope) { ObservedAudioSettings(settings, scope) }
     val steeringSettings = remember(scope) { ObservedSteeringSettings(settings, scope) }
+    val bloodSettings = remember(scope) { ObservedBloodSettings(settings, scope) }
     val haptics = remember(scope) { ObservedHaptics(IosHaptics(), settings, scope) }
     // The menu outlives any single run, so it owns its own Audio, and its track is made out here
     // with it rather than with the menu, which leaves composition for every run.
@@ -139,6 +142,7 @@ private fun CyanBatApp(assets: IosAssets, sound: IosAudioDevice, focus: AppFocus
         achievements,
         audioSettings,
         steeringSettings,
+        bloodSettings,
     ) {
         controls.releaseAll()
         playingStage = null
@@ -200,6 +204,7 @@ private fun rememberRun(
     achievements: KeyValueAchievementStore,
     audioSettings: AudioSettings,
     steeringSettings: SteeringSettings,
+    bloodSettings: BloodSettings,
     onExitToMenu: () -> Unit,
 ): ComposeGame? {
     val fonts = LocalFontFamilyResolver.current
@@ -234,6 +239,7 @@ private fun rememberRun(
             onExitToMenu = onExitToMenu,
             audioSettings = audioSettings,
             steeringSettings = steeringSettings,
+            bloodSettings = bloodSettings,
             // There is no Back on iOS, and no keyboard to count on.
             pauseButton = true,
         )

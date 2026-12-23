@@ -83,6 +83,7 @@ import at.smiech.cyanbat.util.SAND_WYRM_PLUME_FRAMES
 import at.smiech.cyanbat.util.SAND_WYRM_PLUME_FRAME_SECONDS
 import at.smiech.cyanbat.util.SAND_WYRM_SHOT_VARIANT
 import at.smiech.cyanbat.util.SHIELD_REGROWTH_DELAY_SECONDS
+import at.smiech.cyanbat.util.SHOCKWAVE_COLOR
 import at.smiech.cyanbat.util.SHOT_BODY_COLORS
 import at.smiech.cyanbat.util.SHOT_FRAME_COUNT
 import at.smiech.cyanbat.util.SHOT_FRAME_SECONDS
@@ -142,6 +143,7 @@ import at.smiech.engine.ecs.PierceComponent
 import at.smiech.engine.ecs.PlayerControlComponent
 import at.smiech.engine.ecs.ProjectileStyleComponent
 import at.smiech.engine.ecs.ShieldComponent
+import at.smiech.engine.ecs.ShockwaveComponent
 import at.smiech.engine.ecs.SpriteComponent
 import at.smiech.engine.ecs.TintComponent
 import at.smiech.engine.ecs.TrailComponent
@@ -204,7 +206,10 @@ class EntityFactory(val world: World, private val lit: Boolean = false) {
         // Dormant at level 1, where every run starts; GameScreen.syncAura wakes it up.
         world.addComponent(id, AuraComponent())
         // What the player sees the dark by. The bat casts no shadow: it is the light.
-        if (lit) world.addComponent(id, LightComponent(BAT_LIGHT_COLOR, BAT_LIGHT_RADIUS))
+        // Nor does it glow: a haze round the bat would only blur it.
+        if (lit) {
+            world.addComponent(id, LightComponent(BAT_LIGHT_COLOR, BAT_LIGHT_RADIUS, bloom = 0f))
+        }
         world.addComponent(id, LifetimeComponent(false))
         world.addComponent(id, ZIndexComponent(20))
         return id
@@ -276,6 +281,7 @@ class EntityFactory(val world: World, private val lit: Boolean = false) {
             )
         )
         world.addComponent(id, WoundComponent(height.toInt(), WOUND_MARKS))
+        world.addComponent(id, AnatomyComponent(Anatomy.of(species)))
         // Full pace until wounded; GameScreen slows it from there. Only ordinary enemies carry one,
         // so wounds never slow a boss.
         world.addComponent(id, PaceComponent())
@@ -380,6 +386,7 @@ class EntityFactory(val world: World, private val lit: Boolean = false) {
         // Scaled with the sprite, so the box sits in from its edges in the same proportion.
         collisionTolerance = 5f * scale,
     ).also { id ->
+        world.addComponent(id, AnatomyComponent(Anatomy.IMP))
         world.addComponent(id, GunComponent(gun.volleys))
         world.addComponent(id, HealthBarComponent(pinnedTo = bar))
         world.addComponent(id, TintComponent())
@@ -423,6 +430,7 @@ class EntityFactory(val world: World, private val lit: Boolean = false) {
             // Wide, because most of her frame is wing and its corners are empty.
             collisionTolerance = MOTH_QUEEN_COLLISION_TOLERANCE,
         )
+        world.addComponent(id, AnatomyComponent(Anatomy.MOTH_QUEEN))
         world.addComponent(id, GunComponent(gun.volleys))
         // Down until she raises it, but present, so the brain only has to raise it.
         world.addComponent(id, ShieldComponent(0))
@@ -474,6 +482,7 @@ class EntityFactory(val world: World, private val lit: Boolean = false) {
             world.addComponent(id, CollisionComponent(tolerance, CollisionGroup.ENEMY))
             world.addComponent(id, DamageComponent(bodyDamage))
             world.addComponent(id, BossPartComponent(share = SAND_WYRM_PLATE_SHARE))
+            world.addComponent(id, AnatomyComponent(Anatomy.ofSandWyrm(sheetFrame)))
             if (lit) world.addComponent(id, OccluderComponent(CREATURE_SHINE))
             world.addComponent(id, LifetimeComponent(false))
             world.addComponent(id, ZIndexComponent(12))
@@ -497,6 +506,7 @@ class EntityFactory(val world: World, private val lit: Boolean = false) {
             ),
         )
         world.addComponent(head, WoundComponent(SAND_WYRM_FRAME, WOUND_MARKS))
+        world.addComponent(head, AnatomyComponent(Anatomy.ofSandWyrm(sheetFrame = 0)))
         world.addComponent(head, FacesVelocityComponent(HOSTILE_ARTWORK_DEGREES))
         // At rest until the brain throws it: a leap whose station is unreachable.
         world.addComponent(
@@ -605,6 +615,7 @@ class EntityFactory(val world: World, private val lit: Boolean = false) {
             world.addComponent(id, CollisionComponent(tolerance, CollisionGroup.ENEMY))
             world.addComponent(id, DamageComponent(bodyDamage))
             world.addComponent(id, BossPartComponent(share = NAGA_PLATE_SHARE))
+            world.addComponent(id, AnatomyComponent(Anatomy.ofNaga(sheetFrame)))
             if (lit) world.addComponent(id, OccluderComponent(CREATURE_SHINE))
             world.addComponent(id, LifetimeComponent(false))
             world.addComponent(id, ZIndexComponent(12))
@@ -623,6 +634,7 @@ class EntityFactory(val world: World, private val lit: Boolean = false) {
             AnimationComponent(NAGA_FRAME, NAGA_FRAME, NAGA_HEAD_FRAMES, NAGA_HEAD_FRAME_SECONDS),
         )
         world.addComponent(head, WoundComponent(NAGA_FRAME, WOUND_MARKS))
+        world.addComponent(head, AnatomyComponent(Anatomy.ofNaga(sheetFrame = 0)))
         world.addComponent(head, ProjectileStyleComponent(NAGA_SHOT_VARIANT))
         world.addComponent(head, CollisionComponent(NAGA_HEAD_TOLERANCE, CollisionGroup.ENEMY))
         world.addComponent(head, HealthComponent(hitPoints))
@@ -721,6 +733,7 @@ class EntityFactory(val world: World, private val lit: Boolean = false) {
             world.addComponent(id, CollisionComponent(tolerance, CollisionGroup.ENEMY))
             world.addComponent(id, DamageComponent(bodyDamage))
             world.addComponent(id, BossPartComponent(share = SKY_VIPER_PLATE_SHARE))
+            world.addComponent(id, AnatomyComponent(Anatomy.ofSkyViper(sheetFrame)))
             if (lit) world.addComponent(id, OccluderComponent(CREATURE_SHINE))
             world.addComponent(id, LifetimeComponent(false))
             world.addComponent(id, ZIndexComponent(z))
@@ -758,6 +771,7 @@ class EntityFactory(val world: World, private val lit: Boolean = false) {
             ),
         )
         world.addComponent(head, WoundComponent(SKY_VIPER_FRAME, WOUND_MARKS))
+        world.addComponent(head, AnatomyComponent(Anatomy.ofSkyViper(sheetFrame = 0)))
         world.addComponent(head, ProjectileStyleComponent(SKY_VIPER_SHOT_VARIANT))
         world.addComponent(
             head,
@@ -1108,22 +1122,43 @@ class EntityFactory(val world: World, private val lit: Boolean = false) {
     /**
      * A flash of light alone, centered on ([centerX], [centerY]) in [color], reaching [radius]: it
      * fades over [seconds] and is then removed, drifting with the scenery meanwhile. The frost beam
-     * leaves one on everything it freezes.
+     * leaves one on everything it freezes, and a gun one at its muzzle.
+     *
+     * @param bloom how much of its glow shows; see [LightComponent].
      */
     fun createFlash(
         centerX: Float,
         centerY: Float,
         color: Int,
         radius: Int,
-        seconds: Float
+        seconds: Float,
+        bloom: Float = 1f
     ): EntityId {
         val id = world.createEntity()
         world.addComponent(id, TransformComponent(Rect.fromLTWH(centerX, centerY, 0f, 0f)))
         world.addComponent(id, VelocityComponent(Vector2(BURST_DRIFT, 0f)))
         world.addComponent(
             id,
-            LightComponent(color, radius, fadeSeconds = seconds, removeWhenFaded = true)
+            LightComponent(
+                color,
+                radius,
+                fadeSeconds = seconds,
+                removeWhenFaded = true,
+                bloom = bloom
+            )
         )
+        return id
+    }
+
+    /**
+     * The ring of pressure off a heavy blast, centered on ([centerX], [centerY]) and running out to
+     * [reach] over [seconds], drifting with the scenery meanwhile.
+     */
+    fun createShockwave(centerX: Float, centerY: Float, reach: Float, seconds: Float): EntityId {
+        val id = world.createEntity()
+        world.addComponent(id, TransformComponent(Rect.fromLTWH(centerX, centerY, 0f, 0f)))
+        world.addComponent(id, VelocityComponent(Vector2(BURST_DRIFT, 0f)))
+        world.addComponent(id, ShockwaveComponent(SHOCKWAVE_COLOR, reach, seconds))
         return id
     }
 

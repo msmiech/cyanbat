@@ -6,6 +6,7 @@ import at.smiech.cyanbat.Difficulty
 import at.smiech.cyanbat.ScoreTracker
 import at.smiech.cyanbat.data.StickSensitivity
 import at.smiech.cyanbat.data.TouchSteering
+import at.smiech.cyanbat.ecs.AtmosphereSystem
 import at.smiech.cyanbat.ecs.BackgroundScrollingSystem
 import at.smiech.cyanbat.ecs.BossPartComponent
 import at.smiech.cyanbat.ecs.ColorwayComponent
@@ -32,6 +33,7 @@ import at.smiech.cyanbat.progress.PowerUp
 import at.smiech.cyanbat.resource.Backdrop
 import at.smiech.cyanbat.resource.GameAssets
 import at.smiech.cyanbat.resource.GameText
+import at.smiech.cyanbat.resource.Ground
 import at.smiech.cyanbat.resource.SoundEffect
 import at.smiech.cyanbat.resource.StageMusic
 import at.smiech.cyanbat.resources.Res
@@ -97,6 +99,7 @@ import at.smiech.cyanbat.service.EntityFactory
 import at.smiech.cyanbat.service.ObstacleGenerator
 import at.smiech.cyanbat.service.SkyViperBrain
 import at.smiech.cyanbat.service.StageProgression
+import at.smiech.cyanbat.service.Wreckage
 import at.smiech.cyanbat.util.ACHIEVEMENT_NOTICE_FONT_SIZE
 import at.smiech.cyanbat.util.ACHIEVEMENT_NOTICE_SECONDS
 import at.smiech.cyanbat.util.ACHIEVEMENT_NOTICE_Y
@@ -108,10 +111,14 @@ import at.smiech.cyanbat.util.BAT_LIGHT_FADE_SECONDS
 import at.smiech.cyanbat.util.BOSS_AFTERSHOCK_FALLOFF
 import at.smiech.cyanbat.util.BOSS_AFTERSHOCK_SCALE
 import at.smiech.cyanbat.util.BOSS_AFTERSHOCK_SECONDS
+import at.smiech.cyanbat.util.BOSS_KNOCK_PIXELS
+import at.smiech.cyanbat.util.BOSS_SHOCKWAVE_REACH
+import at.smiech.cyanbat.util.BOSS_SHOCKWAVE_SECONDS
 import at.smiech.cyanbat.util.BURST_DRIFT
 import at.smiech.cyanbat.util.CACO_IMP_EMBER_RING_COUNT
 import at.smiech.cyanbat.util.CACO_IMP_EMBER_RING_SHARE
 import at.smiech.cyanbat.util.CACO_IMP_EMBER_RING_SPEED
+import at.smiech.cyanbat.util.CRITICAL_KNOCK
 import at.smiech.cyanbat.util.DAMAGE_PER_HIT
 import at.smiech.cyanbat.util.DEATH_GRAVITY
 import at.smiech.cyanbat.util.DEATH_PUFF_INTERVAL_SECONDS
@@ -119,16 +126,23 @@ import at.smiech.cyanbat.util.DEATH_PUFF_SCALE
 import at.smiech.cyanbat.util.DEATH_SPIN_DEGREES_PER_SECOND
 import at.smiech.cyanbat.util.DEATH_TERMINAL_VELOCITY
 import at.smiech.cyanbat.util.ENCORE_GRACE_SECONDS
+import at.smiech.cyanbat.util.ENDLESS_DUSK_LIGHT_REACH
 import at.smiech.cyanbat.util.ENDLESS_ROUND_BREAK_SECONDS
 import at.smiech.cyanbat.util.FROST_FLASH_RADIUS
 import at.smiech.cyanbat.util.FROST_FLASH_SECONDS
 import at.smiech.cyanbat.util.FROST_LIGHT_COLOR
+import at.smiech.cyanbat.util.GLOW_BY_DAY
+import at.smiech.cyanbat.util.GLOW_BY_NIGHT
 import at.smiech.cyanbat.util.HIT_FLASH_COLOR
 import at.smiech.cyanbat.util.HIT_FLASH_SECONDS
 import at.smiech.cyanbat.util.HIT_VIBRATION_MILLIS
 import at.smiech.cyanbat.util.IMPACT_LEAD
+import at.smiech.cyanbat.util.KNOCK_PIXELS
 import at.smiech.cyanbat.util.LETTERBOX_HEIGHT
 import at.smiech.cyanbat.util.LETTERBOX_SECONDS
+import at.smiech.cyanbat.util.MUZZLE_FLASH_BLOOM
+import at.smiech.cyanbat.util.MUZZLE_FLASH_RADIUS
+import at.smiech.cyanbat.util.MUZZLE_FLASH_SECONDS
 import at.smiech.cyanbat.util.PAUSE_BUTTON_FILL
 import at.smiech.cyanbat.util.PAUSE_BUTTON_RADIUS
 import at.smiech.cyanbat.util.PAUSE_BUTTON_SIGN_COLOR
@@ -152,6 +166,14 @@ import at.smiech.cyanbat.util.QUIT_BUTTON_TOP
 import at.smiech.cyanbat.util.QUIT_BUTTON_WIDTH
 import at.smiech.cyanbat.util.RESUME_ARMING_SECONDS
 import at.smiech.cyanbat.util.REVIVE_HEALTH_FRACTION
+import at.smiech.cyanbat.util.SHAKE_AFTERSHOCK
+import at.smiech.cyanbat.util.SHAKE_BAT_HIT
+import at.smiech.cyanbat.util.SHAKE_BOSS_FALLS
+import at.smiech.cyanbat.util.SHAKE_KILL
+import at.smiech.cyanbat.util.SHAKE_ROCK
+import at.smiech.cyanbat.util.SHOCKWAVE_REACH
+import at.smiech.cyanbat.util.SHOCKWAVE_SECONDS
+import at.smiech.cyanbat.util.SHOT_BODY_COLORS
 import at.smiech.cyanbat.util.SHOT_FRAME_WIDTH
 import at.smiech.cyanbat.util.STAGE_COMPLETE_ARMING_SECONDS
 import at.smiech.cyanbat.util.STAGE_COMPLETE_DELAY_SECONDS
@@ -200,10 +222,12 @@ import at.smiech.engine.ecs.CollisionSystem
 import at.smiech.engine.ecs.DamageComponent
 import at.smiech.engine.ecs.DeathSystem
 import at.smiech.engine.ecs.DeathThroesComponent
+import at.smiech.engine.ecs.DebrisSystem
 import at.smiech.engine.ecs.EnemyBehaviorSystem
 import at.smiech.engine.ecs.EntityId
 import at.smiech.engine.ecs.FacingSystem
 import at.smiech.engine.ecs.FloatingTextSystem
+import at.smiech.engine.ecs.GlowSystem
 import at.smiech.engine.ecs.HealthBarSystem
 import at.smiech.engine.ecs.HealthComponent
 import at.smiech.engine.ecs.HitFlashComponent
@@ -219,8 +243,10 @@ import at.smiech.engine.ecs.PlayerControlComponent
 import at.smiech.engine.ecs.PlayerInputSystem
 import at.smiech.engine.ecs.ProjectileStyleComponent
 import at.smiech.engine.ecs.RenderSystem
+import at.smiech.engine.ecs.ScarSystem
 import at.smiech.engine.ecs.ShieldComponent
 import at.smiech.engine.ecs.ShieldSystem
+import at.smiech.engine.ecs.ShockwaveSystem
 import at.smiech.engine.ecs.SpriteComponent
 import at.smiech.engine.ecs.TrailComponent
 import at.smiech.engine.ecs.TrailSystem
@@ -390,6 +416,24 @@ class GameScreen(
     /** The dark, for a stage flown in it; on the endless stage its night falls and lifts. */
     private var lighting: LightingSystem? = null
 
+    /** The glow in the air round the stage's lights, strongest in the dark; see [followHour]. */
+    private val glow = GlowSystem(game.frameBufferWidth, game.frameBufferHeight, GLOW_BY_NIGHT)
+
+    /** What the run's blows knock loose, and the marks they leave; see [Wreckage]. */
+    private val debris =
+        DebrisSystem(game.frameBufferWidth, game.frameBufferHeight, Wreckage.DRIFT)
+    private val scars = ScarSystem()
+    private val wreckage = Wreckage(
+        world,
+        debris,
+        scars,
+        bleeds = { env.bloodSettings.bloodEnabled },
+        ground = ::groundNow
+    )
+
+    /** How a heavy blow jolts the picture; see [CameraShake]. */
+    private val shake = CameraShake()
+
     /**
      * Seconds left of the breather between an endless round's boss going down and the next round,
      * and how long it has run; see [endRound].
@@ -487,6 +531,20 @@ class GameScreen(
 
     /** Draws the run's world; kept, so drawing it through the poison's ripple allocates nothing. */
     private val drawWorld: () -> Unit = { world.draw(g) }
+
+    /**
+     * The same through the poison's ripple, when there is any, and under its green; kept too, for
+     * [shake] to move whole.
+     */
+    private val drawRun: () -> Unit = {
+        // Poisoned, the run swims and is washed green. The HUD drawn over it stays clear to read.
+        if (poison.showing) {
+            g.drawWarped(poison.ripple(game.frameBufferHeight), drawWorld)
+            poison.drawWash(g, game.frameBufferWidth, game.frameBufferHeight)
+        } else {
+            world.draw(g)
+        }
+    }
 
     /**
      * The stage clock when the run ended, won or lost, where the timer stops; null while the run is
@@ -719,7 +777,11 @@ class GameScreen(
         // After the collisions, so the blow that takes something past a mark shows on the frame it
         // lands and slows it from the next. The Sand Wyrm's brain reads the head's row later in the
         // tick, to draw the body from.
-        world.addSystem(WoundSystem { id, row -> slowWounded(id, row) })
+        world.addSystem(WoundSystem { id, row ->
+            slowWounded(id, row)
+            // The bat's own wounds heal, so its rows are crossed both ways; an enemy's only down.
+            if (row > 0 && collisionGroupOf(id) == CollisionGroup.ENEMY) wreckage.tear(id)
+        })
         // After the collisions too, which start the bat's mercy on a hit, so the bat shows it
         // cannot be hurt on the frame the hit lands.
         world.addSystem(InvulnerabilitySystem())
@@ -735,6 +797,17 @@ class GameScreen(
         // The jungle's and the cave's scenery strip, in a pass of its own under every other sprite:
         // drawn in one pass with the rest, it covered every halo.
         world.addSystem(RenderSystem(layers = Int.MIN_VALUE until SPRITE_LAYERS_FROM))
+        // What moves in the stage's air, over the scenery and under every sprite, so the dark falls
+        // on it with them.
+        val air = currentStage.air?.let {
+            AtmosphereSystem(
+                it,
+                game.frameBufferWidth,
+                game.frameBufferHeight,
+                darkness = { (backdrop as? Backdrop.Sky)?.day?.darkness(dayPosition()) ?: 0f },
+            )
+        }
+        air?.let { world.addSystem(it) }
         // Over the scenery and under the sprites, so a halo is light coming off its wearer rather
         // than a wash over it. This pass also advances the aura's clock; see [AuraSystem.Layer].
         world.addSystem(AuraSystem(AuraSystem.Layer.HALO))
@@ -744,6 +817,10 @@ class GameScreen(
         // halos too, and lies under every effect after it. In daylight the two passes draw what
         // one would.
         world.addSystem(RenderSystem(layers = SPRITE_LAYERS_FROM until LIGHTS_FROM))
+        // Straight over what they mark, and the rubble over both. Under the dark with them, so a
+        // blast lights what it throws.
+        world.addSystem(scars)
+        world.addSystem(debris)
         currentStage.lighting?.let {
             val dark = LightingSystem(
                 game.frameBufferWidth,
@@ -755,6 +832,12 @@ class GameScreen(
             world.addSystem(dark)
         }
         world.addSystem(RenderSystem(layers = LIGHTS_FROM..Int.MAX_VALUE))
+        // Over the lights' own sprites, which burn brighter for it, and with them what else gives
+        // off light: the sparks, and the ring off a heavy blast.
+        world.addSystem(glow)
+        world.addSystem(debris.glowing)
+        world.addSystem(ShockwaveSystem())
+        air?.let { world.addSystem(it.front) }
         // The weather's near layer and what it has left on the creatures, over every sprite and the
         // dark, which it darkens itself; under the shields and the bars, which nothing may hide.
         weather?.let { world.addSystem(it.front) }
@@ -790,8 +873,60 @@ class GameScreen(
         // A storm's thunder, after its lightning.
         scenery?.onThunder = { sounds.play(SoundEffect.THUNDER) }
 
+        followHour()
         startStageMusic()
         initStats()
+    }
+
+    /**
+     * Sets the stage's dark, the lights in it and their glow by the hour, for one whose hour
+     * changes: the endless stage's by its country, a stage under a sky by its [Day]. Any other is
+     * as dark throughout as it began.
+     */
+    private fun followHour() {
+        val dark = lighting ?: return
+        val backdrop = currentStage.backdrop
+        val darkness = when {
+            scenery != null -> {
+                dark.ambient = scenery.ambient()
+                dark.strength = scenery.lights()
+                dark.range = scenery.lightReach()
+                scenery.lights()
+            }
+
+            backdrop is Backdrop.Sky -> {
+                val position = dayPosition()
+                val fallen = backdrop.day.darkness(position)
+                dark.ambient = backdrop.day.ambient(position)
+                dark.strength = fallen
+                // In steps, since a light is a picture kept for every radius it has had.
+                val reach = (fallen * REACH_STEPS).roundToInt() / REACH_STEPS
+                dark.range = ENDLESS_DUSK_LIGHT_REACH + (1f - ENDLESS_DUSK_LIGHT_REACH) * reach
+                fallen
+            }
+
+            else -> return
+        }
+        glow.strength = GLOW_BY_DAY + (GLOW_BY_NIGHT - GLOW_BY_DAY) * darkness
+    }
+
+    /**
+     * What lies under the run now: the stage's ground, or for the endless stage the land in view's,
+     * in the haze of the hour.
+     */
+    private fun groundNow(): Ground {
+        val land = scenery ?: return currentStage.ground
+        val stage = currentStage.ground
+        return Ground(stage.top, stage.bottom, land.fogColor(), water = land.water > 0.5f)
+    }
+
+    /**
+     * One tick of what the blows have left behind: the rubble's ground, the smoke off the wounded,
+     * and the picture settling. Wherever the world is ticked, so it never hangs mid-fall.
+     */
+    private fun settle(tick: Float) {
+        wreckage.update(tick)
+        shake.update(tick)
     }
 
     /**
@@ -863,10 +998,26 @@ class GameScreen(
             )
             leaveFrom(shotId, transform)
         }
+        flashMuzzle(if (isPlayer) x else x + width, transform.rect.centerY, variant)
 
         // Once per volley, not per shot: a fan is one pull of the trigger. Enemy guns have a
         // darker, quieter voice, so the player's own gun is still the one they hear.
         sounds.play(if (isPlayer) SoundEffect.SHOT else SoundEffect.ENEMY_SHOT)
+    }
+
+    /**
+     * The light of a gun going off at ([x], [y]), in its bolt's color; see [MUZZLE_FLASH_RADIUS].
+     */
+    private fun flashMuzzle(x: Float, y: Float, variant: Int) {
+        if (!lit) return
+        factory.createFlash(
+            x,
+            y,
+            SHOT_BODY_COLORS[variant],
+            MUZZLE_FLASH_RADIUS,
+            MUZZLE_FLASH_SECONDS,
+            MUZZLE_FLASH_BLOOM
+        )
     }
 
     /**
@@ -937,6 +1088,7 @@ class GameScreen(
             )
             leaveFrom(shotId, source)
         }
+        flashMuzzle(if (straight) rect.left else rect.centerX, rect.centerY, variant)
         // Once per volley, however many shots it holds.
         sounds.play(SoundEffect.ENEMY_SHOT)
     }
@@ -979,6 +1131,7 @@ class GameScreen(
             ?: PLAYER_SHOT_VARIANT
         val damage = (damageOf(emberId) * CACO_IMP_EMBER_RING_SHARE).roundToInt().coerceAtLeast(1)
         val shot = env.assets.graphics.shot
+        wreckage.fire(rect.centerX, rect.centerY, EMBER_FIRE)
         val step = 360f / CACO_IMP_EMBER_RING_COUNT
         // Turned by the ember's own id, so embers bursting together do not leave the same lanes.
         val start = (emberId % CACO_IMP_EMBER_RING_COUNT) * step / 2f
@@ -1289,9 +1442,14 @@ class GameScreen(
         val landing =
             if (part != null) (amount * part.share).roundToInt().coerceAtLeast(1) else amount
 
-        if (absorbedByShield(target, landing)) return false
+        if (absorbedByShield(target, landing)) {
+            showBlow(id, dealtBy, landed = false)
+            return false
+        }
 
         val dealt = applyDamage(target, landing)
+        // Shown where it landed, on whichever part of a body that was.
+        if (dealt > 0) showBlow(id, dealtBy, landed = true)
         if (dealt > 0 && collisionGroupOf(id) == CollisionGroup.ENEMY) {
             // Read off the blow, not the amount, which a heavily upgraded ordinary shot can match.
             showDamageText(id, dealt, critical = isCritical(dealtBy))
@@ -1303,13 +1461,68 @@ class GameScreen(
         val died = dealt > 0 && world.getComponent(target, HealthComponent::class)?.alive == false
         if (died) {
             // What is left behind depends on what died; see [burst].
-            burst(target)
+            burst(target, dealtBy)
         } else if (dealt > 0 && isBatsWeapon(dealtBy)) {
             // A hit from the bat's weapons is heard landing, on an enemy or a rock; a killing one
             // is heard in what it killed instead.
             sounds.play(SoundEffect.HIT)
         }
         return died
+    }
+
+    /**
+     * Shows the blow [dealtBy] dealt [id], where it struck and the way it was flying: a mark burnt
+     * in and chips knocked off, the thing itself knocked back a little by it, and for the bat the
+     * whole picture jolted. One a shield took only sparks off it. For the eye alone; see
+     * [Wreckage].
+     */
+    private fun showBlow(id: EntityId, dealtBy: EntityId, landed: Boolean) {
+        val transform = world.getComponent(id, TransformComponent::class) ?: return
+        val blow = world.getComponent(dealtBy, TransformComponent::class)?.rect ?: return
+        val rect = transform.rect
+        val group = collisionGroupOf(dealtBy)
+        val shot = group == CollisionGroup.PLAYER_PROJECTILE ||
+                group == CollisionGroup.ENEMY_PROJECTILE
+        // A shot lands with its nose, on its heading; anything else where the two of them meet.
+        val velocity =
+            world.getComponent(dealtBy, VelocityComponent::class)?.velocity ?: Vector2.Zero
+        val speed = hypot(velocity.x, velocity.y)
+        val lead = if (shot && speed > 0f) IMPACT_LEAD / speed else 0f
+        val x = blow.centerX + velocity.x * lead
+        val y = blow.centerY + velocity.y * lead
+        val dirX = if (shot) velocity.x else rect.centerX - blow.centerX
+        val dirY = if (shot) velocity.y else rect.centerY - blow.centerY
+        val heavy = isCritical(dealtBy)
+
+        when (collisionGroupOf(id)) {
+            CollisionGroup.PLAYER -> {
+                wreckage.ruffle(id, (x + rect.centerX) / 2f, (y + rect.centerY) / 2f, heavy = !shot)
+                shake.jolt(SHAKE_BAT_HIT)
+            }
+
+            CollisionGroup.ENEMY, CollisionGroup.OBSTACLE -> {
+                val variant = world.getComponent(dealtBy, ColorwayComponent::class)?.variant
+                    ?: PLAYER_SHOT_VARIANT
+                wreckage.strike(
+                    id,
+                    x,
+                    y,
+                    dirX,
+                    dirY,
+                    SHOT_BODY_COLORS[variant],
+                    heavy,
+                    marks = landed
+                )
+            }
+
+            else -> return
+        }
+        val length = hypot(dirX, dirY)
+        // A rock gives chips and no ground.
+        if (!landed || length <= 0f || collisionGroupOf(id) == CollisionGroup.OBSTACLE) return
+        val weight = if (isBossPart(id) || id == enmGen.bossId) BOSS_KNOCK_PIXELS else KNOCK_PIXELS
+        val knock = weight * (if (heavy) CRITICAL_KNOCK else 1f) / length
+        transform.knock(dirX * knock, dirY * knock)
     }
 
     /** Whether [id] belongs to a boss with a body, its head included; see [BossPartComponent]. */
@@ -1334,8 +1547,11 @@ class GameScreen(
         return true
     }
 
-    /** A blast the size of whatever just died, so the boss goes out bigger than its escort. */
-    private fun burst(id: EntityId) {
+    /**
+     * A blast the size of whatever just died, so the boss goes out bigger than its escort, and the
+     * thing itself in pieces, carried along by whatever [brokenBy] was flying into it.
+     */
+    private fun burst(id: EntityId, brokenBy: EntityId? = null) {
         val rect = world.getComponent(id, TransformComponent::class)?.rect ?: return
         val graphics = env.assets.graphics
 
@@ -1368,10 +1584,37 @@ class GameScreen(
             pixmap,
             (rect.height / pixmap.height).coerceAtLeast(1f)
         )
+        breakUp(id, rect, brokenBy)
 
         // Silent once the stage is won, or in the interlude before a second boss: the boss's blast,
         // played as it fell, covers everything going up with it; see [wreckBoss].
         if (!stageComplete && interlude == null) sounds.play(sound)
+    }
+
+    /**
+     * [id], gone off in [rect], thrown about in pieces, and the picture jolted by it: a little for
+     * an ordinary kill, more for an elite, which goes with a ring of pressure. A frozen one goes to
+     * ice.
+     */
+    private fun breakUp(id: EntityId, rect: Rect, brokenBy: EntityId?) {
+        val flying = brokenBy?.let { world.getComponent(it, VelocityComponent::class) }?.velocity
+            ?: Vector2.Zero
+        wreckage.shatter(id, flying.x, flying.y, frozen = FrostSystem.isFrozen(world, id))
+        val elite = world.hasComponent(id, EliteComponent::class)
+        if (elite) {
+            factory.createShockwave(
+                rect.centerX,
+                rect.centerY,
+                SHOCKWAVE_REACH,
+                SHOCKWAVE_SECONDS
+            )
+        }
+        shake.jolt(
+            when {
+                elite || collisionGroupOf(id) == CollisionGroup.OBSTACLE -> SHAKE_ROCK
+                else -> SHAKE_KILL
+            }
+        )
     }
 
     /**
@@ -1614,7 +1857,16 @@ class GameScreen(
         wreck.clear()
         enmGen.bossId?.let { world.getComponent(it, TransformComponent::class)?.rect }
             ?.takeIf(::inSight)
-            ?.let(wreck::add)
+            ?.let {
+                wreck.add(it)
+                factory.createShockwave(
+                    it.centerX,
+                    it.centerY,
+                    BOSS_SHOCKWAVE_REACH,
+                    BOSS_SHOCKWAVE_SECONDS
+                )
+            }
+        shake.jolt(SHAKE_BOSS_FALLS)
         explodeBossBody()
         clearHostiles()
         enmGen.clearBoss()
@@ -1640,6 +1892,8 @@ class GameScreen(
                     blast,
                     rect.height / blast.height * BODY_BLAST_SCALE
                 )
+                // Fewer pieces each, for a body of a dozen going up at once.
+                wreckage.shatter(part, 0f, 0f, share = BODY_WRECK_SHARE)
                 wreck += rect
             }
             world.removeEntity(part)
@@ -1778,7 +2032,8 @@ class GameScreen(
                     light.color,
                     light.radius,
                     light.strength,
-                    fadeSeconds = BAT_LIGHT_FADE_SECONDS
+                    fadeSeconds = BAT_LIGHT_FADE_SECONDS,
+                    bloom = light.bloom
                 ),
             )
         }
@@ -1807,6 +2062,7 @@ class GameScreen(
             pixmap = env.assets.graphics.explosion,
             scale = DEATH_PUFF_SCALE,
         )
+        wreckage.fire(rect.centerX, rect.centerY, DEATH_PUFF_FIRE)
     }
 
     /** Banks the score, stops the timer, and hands playback over to the game over track. */
@@ -1994,15 +2250,10 @@ class GameScreen(
             // No obstacles during the boss: one pinning the player against scenery they cannot
             // outrun is an unfair death.
             if (!enmGen.bossSpawned) obsGen.update(tick)
-            // The endless stage's breather between rounds, and its dark, which follows the hour.
+            settle(tick)
+            // The endless stage's breather between rounds, and the dark, which follows the hour.
             if (roundBreak > 0f) breathe(tick)
-            scenery?.let { land ->
-                lighting?.let { dark ->
-                    dark.ambient = land.ambient()
-                    dark.strength = land.lights()
-                    dark.range = land.lightReach()
-                }
-            }
+            followHour()
 
             // A won stage's score is banked once the winning tick has resolved, not as the boss
             // goes down partway through the collision pass, after which the kill and any later
@@ -2275,6 +2526,7 @@ class GameScreen(
             comboMeter.update(tick, scoring.hitStreak, scoring.multiplier)
             // A poisoned bat's venom lifts as the victory plays out.
             poison.update(tick)
+            settle(tick)
             driftWreck()
         }
 
@@ -2343,6 +2595,7 @@ class GameScreen(
             if (held) holdBat(interlude)
             comboMeter.update(tick, scoring.hitStreak, scoring.multiplier)
             poison.update(tick)
+            settle(tick)
             if (interlude.viperDue && !enmGen.encoreSpawned) {
                 enmGen.spawnEncore()
                 sounds.play(SoundEffect.VIPER_SCREECH)
@@ -2423,12 +2676,16 @@ class GameScreen(
         val blast = env.assets.graphics.explosion
         val scale =
             piece.height / blast.height * BOSS_AFTERSHOCK_SCALE * BOSS_AFTERSHOCK_FALLOFF.pow(index)
+        val x = piece.left + piece.width * (0.2f + 0.6f * random.nextFloat())
+        val y = piece.top + piece.height * (0.2f + 0.6f * random.nextFloat())
         factory.createExplosion(
-            centerX = piece.left + piece.width * (0.2f + 0.6f * random.nextFloat()),
-            centerY = piece.top + piece.height * (0.2f + 0.6f * random.nextFloat()),
+            centerX = x,
+            centerY = y,
             pixmap = blast,
             scale = scale.coerceAtLeast(1f),
         )
+        wreckage.fire(x, y, AFTERSHOCK_FIRE)
+        shake.jolt(SHAKE_AFTERSHOCK * BOSS_AFTERSHOCK_FALLOFF.pow(index))
     }
 
     /**
@@ -2841,13 +3098,8 @@ class GameScreen(
         world.interpolation =
             if (advanced && ticking) (tickTime / tick).coerceIn(0f, 1f) else 1f
         g.clear(EngineColors.BLACK)
-        // Poisoned, the run swims and is washed green. The HUD drawn over it stays clear to read.
-        if (poison.showing) {
-            g.drawWarped(poison.ripple(game.frameBufferHeight), drawWorld)
-            poison.drawWash(g, game.frameBufferWidth, game.frameBufferHeight)
-        } else {
-            world.draw(g)
-        }
+        // A blow jolts the run and not the HUD, which is there to be read.
+        g.drawShifted(shake.x, shake.y, drawRun)
         // The interlude's bars hide the HUD while they are in, as a cutscene would.
         if (letterbox > 0f) {
             drawLetterbox()
@@ -3203,6 +3455,17 @@ class GameScreen(
          * bosses, from 5 to 13, sit under it and are lit by whatever reaches them.
          */
         const val LIGHTS_FROM = 15
+
+        /** How many sizes a light goes through as a dusk falls or a dawn lifts. */
+        const val REACH_STEPS = 12f
+
+        /** The fire of lesser blasts, of an ordinary creature's; see [Wreckage.fire]. */
+        const val EMBER_FIRE = 0.6f
+        const val DEATH_PUFF_FIRE = 0.4f
+        const val AFTERSHOCK_FIRE = 1.6f
+
+        /** How much of its wreckage each part of a boss's body throws. */
+        const val BODY_WRECK_SHARE = 0.45f
 
         /**
          * The size of each boss part's blast against the part. Under one, since ten go off at once,
