@@ -384,14 +384,18 @@ class DebrisSystem(
         splash(count - 1, floor)
     }
 
-    /** Drop [i] come down at [floor]: a stain from here on, wider the bigger the drop. */
+    /**
+     * Drop [i] come down at [floor]: a stain from here on, wider the bigger the drop. It is only
+     * drawn wider, and keeps the drop's own size, since a blast can throw it up again, or the rock
+     * it is on be shot from under it: it is one drop then, and leaves the same stain.
+     */
     private fun splash(i: Int, floor: Float) {
         resting[i] = true
-        halfWidth[i] = halfWidth[i] * STAIN_SPREAD + random.nextFloat()
+        // It dries from when it first came down, however often it is thrown about after.
+        if (halfHeight[i] > 0f) age[i] = 0f
         halfHeight[i] = 0f
         y[i] = floor
         fromY[i] = floor
-        age[i] = 0f
     }
 
     /** Takes the obstacles in the frame, for this tick's pieces to land on. */
@@ -520,7 +524,9 @@ class DebrisSystem(
         val dark = mix(color[i], BLACK, SHADE)
         if (resting[i]) {
             val left = ((life[i] - age[i]) / DRYING_SECONDS).coerceAtMost(1f)
-            val width = (2f * halfWidth[i] * left).roundToInt()
+            // Each a little wider or narrower, by its depth, so that no two are alike.
+            val spread = 2f * (halfWidth[i] * STAIN_SPREAD + depth[i])
+            val width = (spread * left).roundToInt()
             if (width <= 0) return
             val start = (centerX - width / 2f).roundToInt()
             val top = centerY.roundToInt()
@@ -532,14 +538,24 @@ class DebrisSystem(
         val size = (2f * halfWidth[i]).roundToInt().coerceAtLeast(1)
         val left = (centerX - halfWidth[i]).roundToInt()
         val top = (centerY - halfWidth[i]).roundToInt()
-        graphics.drawRect(
+        drawBlob(
+            graphics,
             left - ((vx[i] - drift) * STREAK_SECONDS).roundToInt(),
             top - (vy[i] * STREAK_SECONDS).roundToInt(),
             (size - 1).coerceAtLeast(1),
-            (size - 1).coerceAtLeast(1),
             dark
         )
-        graphics.drawRect(left, top, size, size, color[i])
+        drawBlob(graphics, left, top, size, color[i])
+    }
+
+    /** A spot of liquid [size] pixels across, its corners off once it is big enough to have any. */
+    private fun drawBlob(graphics: Graphics, left: Int, top: Int, size: Int, color: Int) {
+        if (size < 3) {
+            graphics.drawRect(left, top, size, size, color)
+            return
+        }
+        graphics.drawRect(left + 1, top, size - 2, size, color)
+        graphics.drawRect(left, top + 1, size, size - 2, color)
     }
 
     /** A puff: a disc that spreads and thins as it goes. */

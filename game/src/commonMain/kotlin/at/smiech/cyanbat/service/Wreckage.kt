@@ -593,9 +593,11 @@ class Wreckage(
         private val LIMB = DebrisMatter(gravity = 360f, drag = 1f, bounce = 0.35f, seconds = 2.4f)
         private val EYE = DebrisMatter(gravity = 420f, drag = 0.4f, bounce = 0.6f, seconds = 3f)
         private val GOBBET = DebrisMatter(gravity = 440f, drag = 0.5f, bounce = 0f, seconds = 2.2f)
+
+        // Not one that glows: the creature it was part of stood in the dark and was lit like any
+        // other, and its parts would jump to full brightness as it died. Its sparks do glow.
         private val FLAME = DebrisMatter(
-            gravity = -60f, drag = 1.8f, bounce = DebrisMatter.FALLS_THROUGH, seconds = 0.6f,
-            glows = true
+            gravity = -60f, drag = 1.8f, bounce = DebrisMatter.FALLS_THROUGH, seconds = 0.6f
         )
         private val VAPOR = DebrisMatter(
             gravity = -30f, drag = 1.6f, bounce = DebrisMatter.FALLS_THROUGH, seconds = 0.9f

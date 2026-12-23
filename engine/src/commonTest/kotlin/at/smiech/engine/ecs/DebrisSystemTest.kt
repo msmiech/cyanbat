@@ -149,6 +149,25 @@ class DebrisSystemTest {
         assertEquals(0, debris.count)
     }
 
+    /** Blasts throw stains up again, and each landing used to spread them wider than the last. */
+    @Test
+    fun `a stain thrown up again and again is never more than one drop`() {
+        debris.throwBit(blood, 320f, 290f, 0f, 0f, 3f, RED)
+        fly(0.3f)
+        val first = RecordingBlits().also { debris.draw(world, it) }.rects.maxOf { it.width }
+        repeat(4) {
+            debris.blast(300f, 296f, 200f, 90f)
+            repeat(20) {
+                world.update(TICK, null)
+                val drawn = RecordingBlits().also { debris.draw(world, it) }.rects
+                val widest = drawn.maxOfOrNull { it.width } ?: 0
+                val tallest = drawn.maxOfOrNull { it.height } ?: 0
+                assertTrue(widest <= first, "$widest wide, from a stain of $first")
+                assertTrue(tallest <= 3, "$tallest tall, from a drop of 3")
+            }
+        }
+    }
+
     @Test
     fun `a wet piece drips as it falls and a dry one does not`() {
         val lump = cutUp(IntArray(8 * 8) { GRAY }, 8, 8, listOf(intArrayOf(4, 4)))[0]!!

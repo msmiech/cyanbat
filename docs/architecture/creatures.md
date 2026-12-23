@@ -56,8 +56,8 @@ healing undoes it. The bosses change phase at the same marks.
   of it in each frame, in pixels of the frame. The outline is not given; `cutUp` finds it in the
   art, so the lines only have to be on the right part.
 - A section's `Tissue` is how it flies: a shell skips along the ground, a wing comes down last, from
-  side to side, a wisp's fire goes up. A battered creature may have lost a part already, and then
-  throws one fewer.
+  side to side, a wisp's fire goes up. All of them stay under a stage's dark, as the creature did,
+  the wisp's included. A battered creature may have lost a part already, and then throws one fewer.
 - A new creature, or one drawn in a new pose, needs its lines measured on the unhurt row, which do
   for the wounded two as well. `AnatomyTest` finds a line with nothing under it; whether the parts
   look like parts has to be looked at.

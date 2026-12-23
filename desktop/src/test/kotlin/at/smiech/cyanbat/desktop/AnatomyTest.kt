@@ -12,6 +12,7 @@ import at.smiech.cyanbat.util.FRAME_BUFFER_HEIGHT
 import at.smiech.cyanbat.util.FRAME_BUFFER_WIDTH
 import at.smiech.cyanbat.util.TICK_INITIAL
 import at.smiech.cyanbat.util.WOUND_ROWS
+import at.smiech.engine.Graphics
 import at.smiech.engine.Pixmap
 import at.smiech.engine.cutUp
 import at.smiech.engine.ecs.AnimationComponent
@@ -23,6 +24,7 @@ import at.smiech.engine.ecs.World
 import at.smiech.engine.math.Rect
 import kotlin.random.Random
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -122,6 +124,41 @@ class AnatomyTest {
             } else {
                 assertNotNull(blood, "$species does not")
             }
+        }
+    }
+
+    /**
+     * A living creature stands in a stage's dark and is lit by what reaches it, and so are its
+     * parts: whatever [DebrisSystem.glowing] draws goes over the dark, as bright as by day.
+     */
+    @Test
+    fun `no part of a creature is drawn over the dark`() {
+        val debris = DebrisSystem(FRAME_BUFFER_WIDTH, FRAME_BUFFER_HEIGHT, 0f, Random(1))
+        val scars = ScarSystem()
+        val ground = Ground(top = 300f, bottom = 320f, dust = 0xFF806040.toInt())
+        world.addSystem(scars)
+        world.addSystem(debris)
+        val wreckage = Wreckage(world, debris, scars, Random(2)) { ground }
+        var pieces = 0
+        val counting = object : Graphics by graphics {
+            override fun drawPixmap(
+                pixmap: Pixmap, x: Int, y: Int, srcX: Int, srcY: Int, srcWidth: Int,
+                srcHeight: Int, dstWidth: Int, dstHeight: Int
+            ) {
+                pieces++
+            }
+        }
+        for (species in EnemySpecies.entries) {
+            val id = spawn(species)
+            wreckage.shatter(id, 8f, 0f)
+            world.removeEntity(id)
+            world.update(TICK_INITIAL, null)
+            debris.glowing.draw(world, counting)
+            assertEquals(0, pieces, "parts of $species are drawn over the dark")
+            debris.draw(world, counting)
+            assertTrue(pieces >= FEWEST_PARTS, "$species did not come apart")
+            pieces = 0
+            repeat(300) { world.update(TICK_INITIAL, null) }
         }
     }
 
