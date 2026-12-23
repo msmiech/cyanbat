@@ -18,7 +18,10 @@ import org.jetbrains.compose.resources.StringResource
  *   off [enemySheet].
  * @param encoreSheet the sheet of the second boss that comes once the first has fallen, for a stage
  *   with one; see [at.smiech.cyanbat.service.StageDesign.encore].
- * @param lighting how dark the stage is flown, for one flown in the dark; null for daylight.
+ * @param lighting how dark the stage is flown, for one with a dark of any kind; null for daylight
+ *   throughout.
+ * @param ground what lies along the bottom of the frame, for what falls on it.
+ * @param air what moves in the stage's air; null for one with weather instead.
  * @param approach what the stage's obstacles turn into on the way to its boss; null for a stage whose
  *   scenery is the same from start to finish.
  * @param playlist every piece the stage plays, [music] first: one for a stage, and for the endless
@@ -37,6 +40,8 @@ data class Stage(
     val lighting: StageLighting? = null,
     val approach: Approach? = null,
     val playlist: List<StageMusic> = listOf(music),
+    val ground: Ground = Ground(top = 340f, bottom = 356f, dust = 0xFF8A8478.toInt()),
+    val air: Air? = null,
 ) {
     /** Whether this is the endless stage, flown round after round over country made up as it goes. */
     val endless: Boolean
@@ -70,6 +75,7 @@ class Approach(val from: Float, val until: Float, val bottomObstacles: Array<Pix
 /**
  * The dark a stage is flown in: the [ambient] light where no other reaches, and how
  * much light shows in the air ([glow]); see `LightingSystem`. What gives off light
- * is set on the entities themselves.
+ * is set on the entities themselves. A stage flown under a sky that turns starts from
+ * daylight here, and has its dark from its hour; see `Day.ambient`.
  */
 class StageLighting(val ambient: Int, val glow: Float)

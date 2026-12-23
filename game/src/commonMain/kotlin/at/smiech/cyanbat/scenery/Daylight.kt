@@ -2,6 +2,7 @@ package at.smiech.cyanbat.scenery
 
 import at.smiech.cyanbat.scenery.Daylight.SKY
 import at.smiech.cyanbat.scenery.Daylight.SKY_POSITIONS
+import at.smiech.cyanbat.util.DESERT_NIGHT_AMBIENT
 
 
 /**
@@ -102,6 +103,14 @@ object Daylight : Day {
 
     /** It rises into the dusk behind the first stars. */
     override fun moonlight(position: Float): Float = smoothstep(0.76f, 0.96f, position)
+
+    /** Falling once the sun is half down, whole as the boss arrives. */
+    override fun darkness(position: Float): Float = smoothstep(0.7f, 0.94f, position)
+
+    override val nightAmbient: Int get() = DESERT_NIGHT_AMBIENT
+
+    /** The noon's, cooling out of the sand through the afternoon. */
+    override fun heatHaze(position: Float): Float = 1f - smoothstep(0.3f, 0.6f, position)
 
     private const val MOON_X = 188f
     private const val MOON_Y = 40f

@@ -49,6 +49,7 @@ import at.smiech.cyanbat.resources.language_english
 import at.smiech.cyanbat.resources.language_german
 import at.smiech.cyanbat.resources.language_polish
 import at.smiech.cyanbat.resources.settings
+import at.smiech.cyanbat.resources.settings_blood_title
 import at.smiech.cyanbat.resources.settings_display_ambient
 import at.smiech.cyanbat.resources.settings_display_ambient_hint
 import at.smiech.cyanbat.resources.settings_display_black_bars
@@ -84,6 +85,7 @@ fun SettingsScreen(
     val musicEnabled by viewModel.isMusicEnabled.collectAsState()
     val soundEnabled by viewModel.isSoundEnabled.collectAsState()
     val vibrationEnabled by viewModel.isVibrationEnabled.collectAsState()
+    val bloodEnabled by viewModel.isBloodEnabled.collectAsState()
     val displayMode by viewModel.displayMode.collectAsState()
     val windowMode by viewModel.windowMode.collectAsState()
     val themeMode by viewModel.themeMode.collectAsState()
@@ -101,6 +103,7 @@ fun SettingsScreen(
         stickSensitivity = stickSensitivity.takeIf {
             touchScreen && touchSteering == TouchSteering.STICK
         },
+        bloodEnabled = bloodEnabled,
         themeMode = themeMode,
         language = language,
         displayMode = displayMode,
@@ -110,6 +113,7 @@ fun SettingsScreen(
         onVibrationEnabledChanged = viewModel::setVibrationEnabled,
         onTouchSteeringChanged = viewModel::setTouchSteering,
         onStickSensitivityChanged = viewModel::setStickSensitivity,
+        onBloodEnabledChanged = viewModel::setBloodEnabled,
         onThemeModeChanged = viewModel::setThemeMode,
         onLanguageChanged = viewModel::setLanguage,
         onDisplayModeChanged = viewModel::setDisplayMode,
@@ -133,6 +137,7 @@ private fun SettingsContent(
     vibrationEnabled: Boolean?,
     touchSteering: TouchSteering?,
     stickSensitivity: StickSensitivity?,
+    bloodEnabled: Boolean,
     themeMode: ThemeMode,
     language: AppLanguage,
     displayMode: DisplayMode,
@@ -142,6 +147,7 @@ private fun SettingsContent(
     onVibrationEnabledChanged: (Boolean) -> Unit,
     onTouchSteeringChanged: (TouchSteering) -> Unit,
     onStickSensitivityChanged: (StickSensitivity) -> Unit,
+    onBloodEnabledChanged: (Boolean) -> Unit,
     onThemeModeChanged: (ThemeMode) -> Unit,
     onLanguageChanged: (AppLanguage) -> Unit,
     onDisplayModeChanged: (DisplayMode) -> Unit,
@@ -212,6 +218,12 @@ private fun SettingsContent(
                     onStickSensitivityChanged,
                 ) { stringResource(it.label) }
             }
+            Spacer(modifier = Modifier.height(8.dp))
+            SettingRow(
+                stringResource(Res.string.settings_blood_title),
+                bloodEnabled,
+                onBloodEnabledChanged
+            )
             Spacer(modifier = Modifier.height(8.dp))
             ChoiceRow(
                 stringResource(Res.string.settings_theme_title),

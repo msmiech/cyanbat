@@ -12,6 +12,7 @@ import at.smiech.cyanbat.data.DataStoreHighscoreStore
 import at.smiech.cyanbat.data.DataStoreSettingsRepository
 import at.smiech.cyanbat.data.DataStoreStageUnlockStore
 import at.smiech.cyanbat.data.ObservedAudioSettings
+import at.smiech.cyanbat.data.ObservedBloodSettings
 import at.smiech.cyanbat.data.ObservedHaptics
 import at.smiech.cyanbat.data.ObservedSteeringSettings
 import at.smiech.cyanbat.dataStore
@@ -87,6 +88,7 @@ class CyanBatGameActivity : AndroidGameActivity() {
         },
         audioSettings = ObservedAudioSettings(settings, activityScope),
         steeringSettings = ObservedSteeringSettings(settings, activityScope),
+        bloodSettings = ObservedBloodSettings(settings, activityScope),
     )
 
     /**

@@ -245,6 +245,28 @@ interface Graphics {
      */
     fun drawWarped(offsets: IntArray, draw: () -> Unit) = draw()
 
+    /**
+     * Draws whatever [draw] draws moved [dx] frame pixels to the right and [dy] down, whole pixels
+     * each, for a picture jolted by a blast. What the move leaves bare along an edge shows the
+     * picture unmoved, so the frame stays whole.
+     *
+     * The default, for test doubles, draws it unmoved.
+     */
+    fun drawShifted(dx: Int, dy: Int, draw: () -> Unit) = draw()
+
+    /**
+     * Adds a disc of light to what is already there: [color] at the middle, [radius] frame pixels
+     * out to nothing, in the same steps as a light in [drawLighting], and [strength] of it. Light
+     * in the air rather than on things, as round a flame or a muzzle; it brightens and never
+     * darkens.
+     *
+     * The picture is kept for every radius and color it is asked for, so ask for a handful of
+     * each, and fade a glow by its [strength].
+     *
+     * The default, for test doubles, adds nothing.
+     */
+    fun drawGlow(centerX: Int, centerY: Int, radius: Int, color: Int, strength: Float) {}
+
     /** [s] in the platform's sans-serif face, [fontSize] frame pixels tall, from its baseline at [x], [y]. */
     fun drawString(s: String?, x: Int, y: Int, fontSize: Int, col: Int)
 

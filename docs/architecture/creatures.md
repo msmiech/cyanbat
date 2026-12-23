@@ -45,6 +45,25 @@ healing undoes it. The bosses change phase at the same marks.
 - A generator draws each wound from the creature's own parts (`pa.notch`, `pa.crack`, `pa.ring`,
   `pa.tear`) so it stays put through the animation, and writes the rows with `pa.save_rows`.
   `SpriteSheetTest` checks that every wounded frame differs from the one above it.
+- The rows are how badly it is hurt; where it was hit is a `ScarSystem` mark, burnt into the sprite
+  at the pixel the shot met. Crossing into a row also sheds bits of it (`Wreckage.tear`), and a
+  wounded creature smokes, a battered one with sparks.
+
+## Coming apart
+
+- What a creature breaks into is its `Anatomy`, on it from its spawn as an `AnatomyComponent`: a
+  `Section` for each part - head, wing, claw, the halves of a shell - with the line down the middle
+  of it in each frame, in pixels of the frame. The outline is not given; `cutUp` finds it in the
+  art, so the lines only have to be on the right part.
+- A section's `Tissue` is how it flies: a shell skips along the ground, a wing comes down last, from
+  side to side, a wisp's fire goes up. All of them stay under a stage's dark, as the creature did,
+  the wisp's included. A battered creature may have lost a part already, and then throws one fewer.
+- A new creature, or one drawn in a new pose, needs its lines measured on the unhurt row, which do
+  for the wounded two as well. `AnatomyTest` finds a line with nothing under it; whether the parts
+  look like parts has to be looked at.
+- `Blood` is what it bleeds: green or lime for insects and the like, violet for imps and the Naga,
+  red for beasts and fish, amber for worms and the crab, nothing for the wisp and the djinn. None is
+  the bat's cyan. Without blood (Settings) it comes apart the same, its cut edges outlined instead.
 
 ## Elites
 

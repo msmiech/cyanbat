@@ -1,6 +1,6 @@
 ## CyanBat privacy policy
 
-_Last updated: November 11, 2026_
+_Last updated: December 23, 2026_
 
 Welcome to CyanBat!
 
@@ -31,6 +31,7 @@ The game keeps only the following, and only on your own device:
 | Difficulty                  | Remembers the difficulty you last chose, to offer it again.                                      |
 | Music and sound effects     | Remembers whether you turned the music or the sound effects off.                                 |
 | Vibration                   | Remembers whether you turned vibration off.                                                      |
+| Blood                       | Remembers whether you turned the blood off.                                                      |
 | Touch steering              | Remembers whether you fly the bat by dragging it or with the stick on the screen.                |
 | Stick sensitivity           | Remembers how far the stick on the screen has to be pushed for full speed.                       |
 | Display mode                | Remembers whether the game is stretched to fill your screen or shown with black or ambient bars. |

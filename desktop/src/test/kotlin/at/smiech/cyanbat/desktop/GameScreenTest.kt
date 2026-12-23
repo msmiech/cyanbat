@@ -83,6 +83,7 @@ import at.smiech.engine.ecs.OccluderComponent
 import at.smiech.engine.ecs.PaceComponent
 import at.smiech.engine.ecs.PierceComponent
 import at.smiech.engine.ecs.PlayerControlComponent
+import at.smiech.engine.ecs.ScarComponent
 import at.smiech.engine.ecs.ShieldComponent
 import at.smiech.engine.ecs.SpriteComponent
 import at.smiech.engine.ecs.TintComponent
@@ -1294,9 +1295,9 @@ class GameScreenTest {
             assertTrue(hits().isEmpty(), "the hit outlived its spark")
         }
 
-    /** By day a hit is the spark alone, in the colors of the shot that made it. */
+    /** Whose shot it was tells in the hit: it is in the colors of the shot that made it. */
     @Test
-    fun `a spent shot leaves its hit in daylight, unlit and in its own colors`() = flight(JUNGLE) {
+    fun `a spent shot leaves its hit in its own colors`() = flight(JUNGLE) {
         holdFire()
         val imp = imp(x = 400f, y = 60f, elite = null, hitPoints = 1000)
         val rect = probe.world.getComponent(imp, TransformComponent::class)!!.rect
@@ -1313,7 +1314,6 @@ class GameScreenTest {
 
         screen.update(TICK_INITIAL * 1.5f)
         val hit = hits().single()
-        assertNull(probe.world.getComponent(hit, LightComponent::class))
         assertEquals(
             ElitePalette.VENOM.shotVariant * IMPACT_FRAME * IMPACT_FRAME_COUNT,
             probe.world.getComponent(hit, SpriteComponent::class)!!.baseSrcX,
@@ -1372,19 +1372,37 @@ class GameScreenTest {
         assertEquals(0f, light().strength)
     }
 
-    /** Only the cave is dark: the jungle's bat carries no light, and nothing in it throws a shadow. */
+    /** Under the canopy it is dusk: the bat lights what is round it there as in the cave. */
     @Test
-    fun `the jungle is flown in daylight`() = flight(JUNGLE) {
+    fun `the jungle is flown in the shade by the bat's light`() = flight(JUNGLE) {
         fly(2f)
-        assertNull(probe.world.getComponent(probe.batId, LightComponent::class))
+        assertNotNull(probe.world.getComponent(probe.batId, LightComponent::class))
         assertTrue(
-            probe.world.query(LightComponent::class).isEmpty(),
-            "something in the jungle gives off light"
+            probe.world.query(OccluderComponent::class).isNotEmpty(),
+            "nothing in the jungle throws a shadow"
         )
-        assertTrue(
-            probe.world.query(OccluderComponent::class).isEmpty(),
-            "something in the jungle throws a shadow"
-        )
+    }
+
+    /**
+     * A blow is shown and not felt twice: the thing struck is marked and drawn knocked back, and
+     * its box, which is what the next shot has to hit, stays where it was.
+     */
+    @Test
+    fun `a blow marks what it hits and moves only the picture`() = flight(JUNGLE) {
+        holdFire()
+        val struck = imp(x = 400f, y = 60f, elite = null, hitPoints = 1000)
+        val transform = probe.world.getComponent(struck, TransformComponent::class)!!
+        val still = imp(x = 400f, y = 200f, elite = null, hitPoints = 1000)
+        val beside = probe.world.getComponent(still, TransformComponent::class)!!
+
+        shoot(struck)
+
+        assertEquals(1, probe.world.getComponent(struck, ScarComponent::class)?.count)
+        assertNull(probe.world.getComponent(still, ScarComponent::class))
+        assertTrue(transform.drawOffsetX(1f) > 0f, "it was not knocked the way the shot flew")
+        assertEquals(beside.rect.left, transform.rect.left, 0.01f, "its box was moved")
+        fly(0.5f)
+        assertEquals(0f, transform.drawOffsetX(1f), "it never settled back")
     }
 
     /**
@@ -2207,7 +2225,6 @@ class GameScreenTest {
         val at = probe.world.getComponent(drop, TransformComponent::class)!!.rect
         assertEquals(where.centerX, at.centerX, 4f, "the drop is not where the elite went down")
         assertEquals(where.centerY, at.centerY, 4f, "the drop is not where the elite went down")
-        assertNull(probe.world.getComponent(drop, LightComponent::class), "a light by day")
     }
 
     /** One shot down half past an edge still leaves its drop where the bat can fly to it. */

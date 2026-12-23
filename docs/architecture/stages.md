@@ -11,6 +11,10 @@ and the list of these files.
   either a `Strip` (the jungle, the cave: one tiled image) or a `Sky` (the desert and the lagoon: a
   sky the game draws, changing with the time of day on the stage clock, over parallax bands of
   ground). Its `Approach`, where it has one, is what its obstacles turn into on the way to its boss.
+  Its `Ground` is what rubble falls on, and its `Air` what moves in front of the backdrop
+  (`AtmosphereSystem`): the jungle's shafts of sun, pollen and leaves, the cave's drips and the dust
+  only a light shows, the desert's blown sand, the glints on the lagoon. The endless stage has
+  weather instead.
 - `StageDesign` is its waves and boss, and for the lagoon a second boss after it (`encore`);
   `StageDesign.forStage` maps a stage id to its design. Its `bossToughness` keeps a boss harder than
   the waves that lead to it: the Moth Queen is fought at the strength she had as stage 2's boss, at
@@ -123,6 +127,10 @@ every entity carrying a `CrossfadeComponent` (the obstacles) in the same light.
   the left.
 - The lagoon's sun rises out of the sea banded by the haze (`Day.sunBands`), drawn a row at a time,
   and lays a path of glints on the water (`Day.sunGlitter`) over the band with `water` rows.
+- How dark the hour is (`Day.darkness`) sets the stage's dark; see The cave's dark in
+  [rendering.md](rendering.md). It is exactly none by day, when the dark then costs nothing.
+- By day the desert's horizon shimmers with heat (`Day.heatHaze`), the scenery drawn through
+  `Graphics.drawWarped`. Nothing that is flown among is, since it has to be seen where it is.
 - A band can turn into other scenery on the way to the boss (`ParallaxLayer.ahead`, from its
   `aheadFrom`): each stretch of it not yet in view is drawn from the other strip, so the new scenery
   scrolls in from the right. The two strips of a pair share their first and last columns, which the

@@ -15,6 +15,7 @@ internal class FakeSettingsRepository(
     val music = MutableStateFlow(true)
     val sound = MutableStateFlow(true)
     val vibration = MutableStateFlow(true)
+    val blood = MutableStateFlow(true)
     val display = MutableStateFlow(DisplayMode.DEFAULT)
     val window = MutableStateFlow(WindowMode.DEFAULT)
     val theme = MutableStateFlow(ThemeMode.DEFAULT)
@@ -26,6 +27,7 @@ internal class FakeSettingsRepository(
     override val isMusicEnabled = music
     override val isSoundEnabled = sound
     override val isVibrationEnabled = vibration
+    override val isBloodEnabled = blood
     override val displayMode = display
     override val windowMode = window
     override val themeMode = theme
@@ -44,6 +46,10 @@ internal class FakeSettingsRepository(
 
     override suspend fun setVibrationEnabled(enabled: Boolean) {
         vibration.value = enabled
+    }
+
+    override suspend fun setBloodEnabled(enabled: Boolean) {
+        blood.value = enabled
     }
 
     override suspend fun setDisplayMode(mode: DisplayMode) {

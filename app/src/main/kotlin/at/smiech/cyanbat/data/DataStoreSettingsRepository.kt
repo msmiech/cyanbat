@@ -4,6 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import at.smiech.cyanbat.Difficulty
+import at.smiech.cyanbat.PREFS_KEY_BLOOD
 import at.smiech.cyanbat.PREFS_KEY_DIFFICULTY
 import at.smiech.cyanbat.PREFS_KEY_DISPLAY_MODE
 import at.smiech.cyanbat.PREFS_KEY_MUSIC
@@ -33,6 +34,9 @@ class DataStoreSettingsRepository(
 
     override val isVibrationEnabled: Flow<Boolean> =
         dataStore.data.map { it[PREFS_KEY_VIBRATION] ?: true }
+
+    override val isBloodEnabled: Flow<Boolean> =
+        dataStore.data.map { it[PREFS_KEY_BLOOD] ?: true }
 
     override val displayMode: Flow<DisplayMode> =
         dataStore.data.map { DisplayMode.fromName(it[PREFS_KEY_DISPLAY_MODE]) }
@@ -65,6 +69,10 @@ class DataStoreSettingsRepository(
 
     override suspend fun setVibrationEnabled(enabled: Boolean) {
         dataStore.edit { it[PREFS_KEY_VIBRATION] = enabled }
+    }
+
+    override suspend fun setBloodEnabled(enabled: Boolean) {
+        dataStore.edit { it[PREFS_KEY_BLOOD] = enabled }
     }
 
     override suspend fun setDisplayMode(mode: DisplayMode) {

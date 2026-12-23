@@ -39,6 +39,7 @@ class PreferencesSettingsRepository(
     private val music = MutableStateFlow(prefs.getBoolean(KEY_MUSIC, true))
     private val sound = MutableStateFlow(prefs.getBoolean(KEY_SOUND, true))
     private val vibration = MutableStateFlow(prefs.getBoolean(KEY_VIBRATION, true))
+    private val blood = MutableStateFlow(prefs.getBoolean(KEY_BLOOD, true))
     private val display = MutableStateFlow(DisplayMode.fromName(prefs.get(KEY_DISPLAY_MODE, null)))
     private val window = MutableStateFlow(
         prefs.get(KEY_WINDOW_MODE, null)?.let(WindowMode::fromName) ?: windowModeUnlessSet
@@ -56,6 +57,7 @@ class PreferencesSettingsRepository(
     override val isMusicEnabled: Flow<Boolean> = music.asStateFlow()
     override val isSoundEnabled: Flow<Boolean> = sound.asStateFlow()
     override val isVibrationEnabled: Flow<Boolean> = vibration.asStateFlow()
+    override val isBloodEnabled: Flow<Boolean> = blood.asStateFlow()
     override val displayMode: Flow<DisplayMode> = display.asStateFlow()
 
     /** A state, so the window can open the way it was left without waiting on the flow. */
@@ -92,6 +94,11 @@ class PreferencesSettingsRepository(
     override suspend fun setVibrationEnabled(enabled: Boolean) {
         prefs.putBoolean(KEY_VIBRATION, enabled)
         vibration.value = enabled
+    }
+
+    override suspend fun setBloodEnabled(enabled: Boolean) {
+        prefs.putBoolean(KEY_BLOOD, enabled)
+        blood.value = enabled
     }
 
     override suspend fun setDisplayMode(mode: DisplayMode) {
@@ -136,6 +143,7 @@ class PreferencesSettingsRepository(
         const val KEY_MUSIC = "music_enabled"
         const val KEY_SOUND = "sound_enabled"
         const val KEY_VIBRATION = "vibration_enabled"
+        const val KEY_BLOOD = "blood_enabled"
         const val KEY_DISPLAY_MODE = "display_mode"
         const val KEY_WINDOW_MODE = "window_mode"
         const val KEY_FULL_SCREEN_MODE = "full_screen_mode"

@@ -66,10 +66,13 @@ browser and on iOS. There is no framebuffer bitmap.
 
 ## The cave's dark
 
-**The cave's dark.** The cave is flown in the dark (`Stage.lighting`, a `StageLighting`); the jungle
-and the desert are flown in daylight, and none of this runs there. The endless stage is flown in it
-by night only: its ambient and its lights' strength and reach are set as the day goes round, and at
-`LightingSystem.DAYLIGHT` nothing is computed or drawn.
+**The cave's dark.** Every stage has a dark of its own (`Stage.lighting`, a `StageLighting`). The
+cave's is the deepest and the jungle's a green dusk under its canopy, both the same throughout. The
+desert, the lagoon and the endless stage are flown in it by night only: `GameScreen.followHour` sets
+the ambient and the lights' strength and reach every tick as the day goes round (`Day.ambient`,
+`EndlessScenery.ambient`), and at `LightingSystem.DAYLIGHT` nothing of it is computed or drawn. The
+desert's and the lagoon's nights are light darks, as their art is already painted for the night, and
+their `glow` is kept low, since it lifts the black of a night sky.
 
 - `LightingSystem` sits between two `RenderSystem` passes split at `LIGHTS_FROM` (z 15). Under it
   are the scenery, the halos, the obstacles and everything hostile, as lit as whatever reaches them;
@@ -112,6 +115,47 @@ by night only: its ambient and its lights' strength and reach are set as the day
   as carrying on, so a rock's cut base never glints.
 - Silhouettes and glints read the art through `Pixmap.readPixels`. A test double reads nothing and
   counts as its whole frame.
+- `GlowSystem` is apart from all this: a small disc of each light's color added in the air over it
+  (`Graphics.drawGlow`), after the second pass, by day too. It thins from the very middle
+  (`Lighting.glowFalloff`), where a light holds and then falls, which drawn as a glow is a disc with
+  an edge. Its strength goes with the hour, `GLOW_BY_NIGHT` to `GLOW_BY_DAY`, because a colored disc
+  round every shot in a bright land reads as a balloon. `LightComponent.bloom` turns one light's
+  down; the bat's is off, as a haze would only blur it. Every radius and color of a glow is a
+  picture that is kept, so whatever animates one does it in steps, as the sun's bloom does.
+
+## The wreckage
+
+What blows knock loose is there to give things weight, and is for the eye alone: `Wreckage` reads
+the run and never changes it, so a stage plays the same with all of it left out. Keep it so.
+
+- `DebrisSystem` flies the pieces: chips, tumbling rubble, dust, sparks, drops, and pieces cut from
+  the sprite itself. They fall by their `DebrisMatter`, bounce, come to rest on the stage's `Ground`
+  or on an obstacle's own outline, scroll off with it, and fall again if it is shot from under them;
+  the lagoon's water swallows them with a splash. They are arrays, not entities, 480 at most, and
+  the oldest gives way. Plain rubble is turned a row at a time.
+- A piece of the art is a `Fragment`, cut by `cutUp` along the art's own edges: each section grows
+  out from a line until it meets the next, and crosses from one color to another, or into an
+  outline, only at a cost. A creature's lines are its `Anatomy`, a part each (see Coming apart in
+  [creatures.md](creatures.md)); a rock's are points strewn over it as it breaks. A fragment turns
+  by eighths, each a picture made the first time it is drawn and kept, and comes to rest on its
+  longer side. A creature's frame is cut once a run and kept; a rock is cut as it breaks, since
+  the endless stage never shows the same one for long. The Moth Queen's frame, the biggest, takes
+  under a millisecond on a desktop.
+- A `liquid` matter is blood: a drop drawn out along its flight, a stain where it lands, on the
+  ground or on a rock, that dries from its ends, and a cloud in the lagoon's water. All blood goes
+  through `Wreckage.bloodOf`, which is where the player's setting (`BloodSettings`) stops it.
+- `ScarSystem` marks a blow where it struck, on the pixel of the frame it met, and keeps the last
+  eight; see Wounds in [creatures.md](creatures.md). Both draw over the sprites and under the dark,
+  which lights them with the rest. What glows - sparks, coals, a heavy blast's ring
+  (`ShockwaveSystem`) - is drawn over it.
+- A blow knocks what is drawn of a creature back (`TransformComponent.knock`), through the same
+  offset that draws it between ticks. Its box never moves, so the next shot hits where it would
+  have.
+- `CameraShake` jolts the picture by whole frame pixels, five at the most, through
+  `Graphics.drawShifted`, which draws the run a second time, unmoved, in the few columns and rows
+  the shift leaves bare. The HUD is outside it. Blows do not add up past the hardest of them.
+- All of it runs on the run's ticks, the victory's and the interlude's included
+  (`GameScreen.settle`), so a pause holds a cloud of dust where it hangs.
 
 ## The Caco Imp's fight
 

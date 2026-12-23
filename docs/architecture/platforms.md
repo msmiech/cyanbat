@@ -102,7 +102,7 @@ through the engine's `Graphics`, and the host draws that into a Compose `Canvas`
   Dynamic Island or rounded corner can take. On the desktop and in the browser the insets are
   nothing.
 - Each host builds a `CyanBatEnvironment` (assets, haptics, highscore, stage unlock and achievement
-  stores, audio settings, exit-to-menu) and hands it to `GameScreen`. Persistence is interfaces in
-  `:game`, backed by DataStore in `:app`, `java.util.prefs` in `:desktop`, and in `:web` and `:ios`
-  by the shared
+  stores, audio, steering and blood settings, exit-to-menu) and hands it to `GameScreen`.
+  Persistence is interfaces in `:game`, backed by DataStore in `:app`, `java.util.prefs` in
+  `:desktop`, and in `:web` and `:ios` by the shared
   `KeyValueStores` over the page's local storage and the app's user defaults.

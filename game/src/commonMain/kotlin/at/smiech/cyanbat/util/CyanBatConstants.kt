@@ -845,9 +845,11 @@ val SHOT_BODY_COLORS = intArrayOf(
 
 // --- The dark ----------------------------------------------------------------------------------
 //
-// The cave is flown in the dark. The bat carries its own light, every shot and blast is one, and
-// whatever stands in a light's way casts a shadow; see LightingSystem. These set how dark it is and
-// how far each light reaches. The other stages are flown in daylight.
+// The bat carries its own light, every shot and blast is one, and whatever stands in a light's way
+// casts a shadow; see LightingSystem. These set how dark each stage is and how far each light
+// reaches. The cave is flown in the dark throughout and the jungle in the shade under its canopy;
+// the desert, the lagoon and the endless stage are as dark as the hour makes them, and by day are
+// flown in daylight.
 
 /**
  * The light where no other reaches: the color the cave is multiplied by, about a quarter and a
@@ -910,6 +912,79 @@ const val ELITE_LIGHT_RADIUS = 60
  */
 const val CREATURE_SHINE = 0.7f
 const val ROCK_SHINE = 0.75f
+
+
+/**
+ * The jungle's shade: a green dusk under the canopy, light enough that everything coming is plain
+ * to see, and dark enough that the bat's light, a shot and a blast each show on the ruins.
+ */
+const val JUNGLE_AMBIENT = 0xFF9EBCA8.toInt()
+const val JUNGLE_GLOW = 0.07f
+
+/**
+ * The desert's night and the lagoon's, at their darkest: moonlight, blue over the sand and violet
+ * over the sea. Over art already painted for the night, so far lighter than the cave's dark.
+ */
+const val DESERT_NIGHT_AMBIENT = 0xFF8C92C4.toInt()
+const val LAGOON_NIGHT_AMBIENT = 0xFF9A90CC.toInt()
+const val NIGHT_GLOW = 0.035f
+
+/** How much of the glow round every light shows: in the dark, and against a bright sky. */
+const val GLOW_BY_NIGHT = 0.8f
+const val GLOW_BY_DAY = 0.3f
+
+/** The flash at a gun's muzzle as it fires, in its bolt's color. */
+const val MUZZLE_FLASH_RADIUS = 44
+const val MUZZLE_FLASH_SECONDS = 0.08f
+
+/** How much of its glow shows: little, so a volley at close range does not hide what fired it. */
+const val MUZZLE_FLASH_BLOOM = 0.5f
+
+
+// --- The wreckage ------------------------------------------------------------------------------
+//
+// What blows knock loose and how the picture takes them; see Wreckage and CameraShake. None of it
+// touches the run: no number here changes what a hit does.
+
+/** Fire as it is thrown and as it goes out, and the smoke off it as it thins. */
+const val EMBER_HOT_COLOR = 0xFFFFE9A8.toInt()
+const val EMBER_WARM_COLOR = 0xFFE8501C.toInt()
+const val SMOKE_COLOR = 0xFF4A4248.toInt()
+const val SMOKE_THIN_COLOR = 0xFF7A727A.toInt()
+
+/** How often the wounded give off a puff of smoke. */
+const val SMOLDER_SECONDS = 0.14f
+
+/** How far round an ordinary creature's blast loose rubble is thrown, and how fast beside it. */
+const val WRECK_BLAST_RADIUS = 70f
+const val WRECK_BLAST_SPEED = 130f
+
+/**
+ * How far a blow knocks what is drawn of a creature back off its place, in frame pixels: an
+ * ordinary one is thrown, a boss barely gives.
+ */
+const val KNOCK_PIXELS = 3f
+const val BOSS_KNOCK_PIXELS = 1.5f
+const val CRITICAL_KNOCK = 1.6f
+
+/** The furthest the picture is thrown, how quickly it settles, and how fast it swings meanwhile. */
+const val SHAKE_PIXELS = 5f
+const val SHAKE_SETTLE_PER_SECOND = 1.9f
+const val SHAKE_SWINGS_PER_SECOND = 11f
+
+/** How hard each blow shakes it, of 1: the picture moves by the square, so half is a quarter. */
+const val SHAKE_KILL = 0.35f
+const val SHAKE_ROCK = 0.5f
+const val SHAKE_BAT_HIT = 0.65f
+const val SHAKE_AFTERSHOCK = 0.7f
+const val SHAKE_BOSS_FALLS = 1f
+
+/** The ring running out from a blast: an elite's, or a boss's, whose is wider and slower. */
+const val SHOCKWAVE_COLOR = 0xFFFFE2B0.toInt()
+const val SHOCKWAVE_REACH = 60f
+const val SHOCKWAVE_SECONDS = 0.35f
+const val BOSS_SHOCKWAVE_REACH = 210f
+const val BOSS_SHOCKWAVE_SECONDS = 0.7f
 
 
 // --- The bat's death ---------------------------------------------------------------------------

@@ -11,6 +11,9 @@ import at.smiech.cyanbat.scenery.Daylight
 import at.smiech.cyanbat.util.CAVE_AMBIENT
 import at.smiech.cyanbat.util.CAVE_GLOW
 import at.smiech.cyanbat.util.ENDLESS_NIGHT_GLOW
+import at.smiech.cyanbat.util.JUNGLE_AMBIENT
+import at.smiech.cyanbat.util.JUNGLE_GLOW
+import at.smiech.cyanbat.util.NIGHT_GLOW
 import at.smiech.cyanbat.util.ENDLESS_STAGE_ID
 import at.smiech.engine.Music
 import at.smiech.engine.MusicGrid
@@ -130,6 +133,10 @@ data class GameAssets(
                         ),
                         enemySheet = jungleEnemies,
                         bossSheet = pixmap("jungleBoss.png"),
+                        // Under the canopy, in its shade.
+                        lighting = StageLighting(ambient = JUNGLE_AMBIENT, glow = JUNGLE_GLOW),
+                        ground = Ground(top = 338f, bottom = 356f, dust = 0xFF5E7A5C.toInt()),
+                        air = Air.CANOPY,
                     ),
                     Stage(
                         id = 2,
@@ -151,6 +158,8 @@ data class GameAssets(
                         enemySheet = pixmap("enemies.png"),
                         // Underground, so the one stage flown in the dark, by the bat's own light.
                         lighting = StageLighting(ambient = CAVE_AMBIENT, glow = CAVE_GLOW),
+                        ground = Ground(top = 326f, bottom = 356f, dust = 0xFF8C98B4.toInt()),
+                        air = Air.CAVERN,
                     ),
                     Stage(
                         id = 3,
@@ -183,6 +192,9 @@ data class GameAssets(
                         ),
                         enemySheet = pixmap("desertEnemies.png"),
                         bossSheet = pixmap("desertBoss.png"),
+                        lighting = StageLighting(LightingSystem.DAYLIGHT, NIGHT_GLOW),
+                        ground = Ground(top = 330f, bottom = 356f, dust = 0xFFD8B070.toInt()),
+                        air = Air.SANDS,
                     ),
                     Stage(
                         id = 4,
@@ -248,6 +260,14 @@ data class GameAssets(
                         enemySheet = pixmap("lagoonEnemies.png"),
                         bossSheet = pixmap("lagoonBoss.png"),
                         encoreSheet = pixmap("lagoonViper.png"),
+                        lighting = StageLighting(LightingSystem.DAYLIGHT, NIGHT_GLOW),
+                        ground = Ground(
+                            top = 316f,
+                            bottom = 350f,
+                            dust = 0xFFD8FAFF.toInt(),
+                            water = true
+                        ),
+                        air = Air.SEA,
                     ),
                     Stage(
                         id = ENDLESS_STAGE_ID,

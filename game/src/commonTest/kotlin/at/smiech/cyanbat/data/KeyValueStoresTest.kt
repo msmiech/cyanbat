@@ -14,6 +14,7 @@ class KeyValueStoresTest {
         val storage = MemoryKeyValueStorage()
         KeyValueSettingsRepository(storage) {}.apply {
             setMusicEnabled(false)
+            setBloodEnabled(false)
             setDifficulty(Difficulty.EASY)
             setTouchSteering(TouchSteering.STICK)
             setStickSensitivity(StickSensitivity.LOW)
@@ -25,6 +26,7 @@ class KeyValueStoresTest {
 
         assertEquals(false, again.isMusicEnabled.first())
         assertEquals(true, again.isSoundEnabled.first())
+        assertEquals(false, again.isBloodEnabled.first())
         assertEquals(Difficulty.EASY, again.difficulty.first())
         assertEquals(TouchSteering.STICK, again.touchSteering.first())
         assertEquals(StickSensitivity.LOW, again.stickSensitivity.first())
@@ -46,6 +48,12 @@ class KeyValueStoresTest {
     @Test
     fun nobodyHasChosenHowToSteerUntilTheyDo() = runTest {
         assertNull(KeyValueSettingsRepository(MemoryKeyValueStorage()) {}.touchSteering.first())
+    }
+
+    @Test
+    fun creaturesBleedUntilThePlayerSaysNot() = runTest {
+        val settings = KeyValueSettingsRepository(MemoryKeyValueStorage()) {}
+        assertEquals(true, settings.isBloodEnabled.first())
     }
 
     @Test

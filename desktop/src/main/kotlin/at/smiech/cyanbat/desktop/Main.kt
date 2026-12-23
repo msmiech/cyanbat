@@ -30,7 +30,9 @@ import at.smiech.cyanbat.AchievementStore
 import at.smiech.cyanbat.CyanBatEnvironment
 import at.smiech.cyanbat.Difficulty
 import at.smiech.cyanbat.data.AudioSettings
+import at.smiech.cyanbat.data.BloodSettings
 import at.smiech.cyanbat.data.ObservedAudioSettings
+import at.smiech.cyanbat.data.ObservedBloodSettings
 import at.smiech.cyanbat.data.ObservedHaptics
 import at.smiech.cyanbat.data.WindowMode
 import at.smiech.cyanbat.resource.GameAssets
@@ -96,6 +98,7 @@ fun main() = application {
     val achievements = remember { desktopAchievementStore() }
     val scope = rememberCoroutineScope()
     val audioSettings = remember(scope) { ObservedAudioSettings(settings, scope) }
+    val bloodSettings = remember(scope) { ObservedBloodSettings(settings, scope) }
     // Vibration goes to the controller in the player's hands, and nowhere while they play with the
     // keys or the mouse: the desktop has nothing else to vibrate. The player's switch applies.
     val haptics = remember(scope) {
@@ -132,6 +135,7 @@ fun main() = application {
         stageUnlocks,
         achievements,
         audioSettings,
+        bloodSettings,
         haptics,
     ) {
         controls.releaseAll()
@@ -266,6 +270,7 @@ private fun rememberRun(
     stageUnlocks: PreferencesStageUnlockStore,
     achievements: AchievementStore,
     audioSettings: AudioSettings,
+    bloodSettings: BloodSettings,
     haptics: Haptics,
     onExitToMenu: () -> Unit,
 ): DesktopGame? {
@@ -283,6 +288,7 @@ private fun rememberRun(
                     achievements = achievements,
                     onExitToMenu = onExitToMenu,
                     audioSettings = audioSettings,
+                    bloodSettings = bloodSettings,
                 )
                 game.setScreen(GameScreen(game, env, id, difficulty))
             }

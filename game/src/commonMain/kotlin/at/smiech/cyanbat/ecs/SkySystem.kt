@@ -53,6 +53,12 @@ class SkySystem(
     /** Seconds of play, which drives the twinkle, the meteors and the water glints. */
     private var clock = 0f
 
+    /** The rows the heat shimmers in, and each row's shift, made once; see [shimmer]. */
+    private val shimmering =
+        (horizonY - HAZE_ROWS).coerceAtLeast(0) until
+                (horizonY + HAZE_ROWS).coerceAtMost(frameHeight)
+    private val hazeOffsets = IntArray(frameHeight)
+
     /** How far into its current stretch each layer has scrolled, wrapped to its width. */
     private val scrolled = FloatArray(backdrop.layers.size)
 
@@ -168,12 +174,46 @@ class SkySystem(
     }
 
     override fun draw(world: World, graphics: Graphics) {
+        val haze = day.heatHaze(position)
+        if (haze > 0f) {
+            graphics.drawWarped(shimmer(haze)) { drawScene(graphics, world.interpolation) }
+        } else {
+            drawScene(graphics, world.interpolation)
+        }
+        // Over the ground, which a sun low behind it burns round the edges of.
+        if (day.sunUp(position)) {
+            graphics.drawGlow(
+                day.sunX(position).roundToInt(),
+                day.sunY(position).roundToInt(),
+                SUN_BLOOM_RADIUS,
+                // In steps, since a glow's picture is kept for every color it has been.
+                day.sunColor((position * SUN_BLOOM_STEPS).roundToInt() / SUN_BLOOM_STEPS),
+                SUN_BLOOM * day.sunGlow(position)
+            )
+        }
+    }
+
+    private fun drawScene(graphics: Graphics, interpolation: Float) {
         drawSky(graphics)
         drawStars(graphics)
         drawMeteor(graphics)
         drawMoon(graphics)
         drawSun(graphics)
-        drawGround(graphics, world.interpolation)
+        drawGround(graphics, interpolation)
+    }
+
+    /**
+     * How far the heat shifts each row, in whole frame pixels: a pixel either way, in slow waves
+     * rising off the ground round the horizon, and nothing away from it. The scenery alone is seen
+     * through it, never what is flown among.
+     */
+    private fun shimmer(haze: Float): IntArray {
+        for (y in shimmering) {
+            val from = abs(y - horizonY) / HAZE_ROWS.toFloat()
+            val wave = sin(y * HAZE_WAVE + clock * HAZE_RATE)
+            hazeOffsets[y] = (haze * (1f - from * from) * HAZE_PIXELS * wave).roundToInt()
+        }
+        return hazeOffsets
     }
 
     private fun paintBands() {
@@ -551,6 +591,17 @@ class SkySystem(
         const val GLITTER_REACH = 26f
         const val GLITTER_DASH = 22f
         const val GLITTER_FAINTEST = 0.25f
+
+        /** The heat over the ground: how far it reaches from the horizon and how it rolls. */
+        const val HAZE_ROWS = 30
+        const val HAZE_WAVE = 0.42f
+        const val HAZE_RATE = 3.2f
+        const val HAZE_PIXELS = 1.2f
+
+        /** The sun's own light spilling over what stands before it. */
+        const val SUN_BLOOM_RADIUS = 140
+        const val SUN_BLOOM = 0.4f
+        const val SUN_BLOOM_STEPS = 24f
 
         const val METEOR_FIRST_SECONDS = 2.5f
         const val METEOR_MIN_GAP = 4f

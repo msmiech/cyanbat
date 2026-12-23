@@ -17,6 +17,9 @@ interface SettingsRepository {
     /** Whether a hit buzzes the phone, or the controller in use if it can rumble; on until set. */
     val isVibrationEnabled: Flow<Boolean>
 
+    /** Whether creatures bleed as they are hit and come apart; on until set. */
+    val isBloodEnabled: Flow<Boolean>
+
     /** How the game is fitted to a screen that is not its shape; [DisplayMode.DEFAULT] until set. */
     val displayMode: Flow<DisplayMode>
 
@@ -58,6 +61,7 @@ interface SettingsRepository {
     suspend fun setMusicEnabled(enabled: Boolean)
     suspend fun setSoundEnabled(enabled: Boolean)
     suspend fun setVibrationEnabled(enabled: Boolean)
+    suspend fun setBloodEnabled(enabled: Boolean)
     suspend fun setDisplayMode(mode: DisplayMode)
     suspend fun setWindowMode(mode: WindowMode)
     suspend fun setThemeMode(mode: ThemeMode)

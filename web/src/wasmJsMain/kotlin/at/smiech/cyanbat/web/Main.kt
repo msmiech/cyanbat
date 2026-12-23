@@ -25,12 +25,14 @@ import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import at.smiech.cyanbat.CyanBatEnvironment
 import at.smiech.cyanbat.Difficulty
 import at.smiech.cyanbat.data.AudioSettings
+import at.smiech.cyanbat.data.BloodSettings
 import at.smiech.cyanbat.data.KeyValueAchievementStore
 import at.smiech.cyanbat.data.KeyValueHighscoreStore
 import at.smiech.cyanbat.data.KeyValueScreenshotStorage
 import at.smiech.cyanbat.data.KeyValueSettingsRepository
 import at.smiech.cyanbat.data.KeyValueStageUnlockStore
 import at.smiech.cyanbat.data.ObservedAudioSettings
+import at.smiech.cyanbat.data.ObservedBloodSettings
 import at.smiech.cyanbat.data.ObservedSteeringSettings
 import at.smiech.cyanbat.data.SteeringSettings
 import at.smiech.cyanbat.resource.GameAssets
@@ -106,6 +108,7 @@ private fun CyanBatPage(
     val scope = rememberCoroutineScope()
     val audioSettings = remember(scope) { ObservedAudioSettings(settings, scope) }
     val steeringSettings = remember(scope) { ObservedSteeringSettings(settings, scope) }
+    val bloodSettings = remember(scope) { ObservedBloodSettings(settings, scope) }
     // The menu outlives any single run, so it owns its own Audio, and its track is made out here
     // with it rather than with the menu, which leaves composition for every run.
     val menuMusic = remember { WebAudio(sound, assets).newMusic("music/menu.wav") }
@@ -133,6 +136,7 @@ private fun CyanBatPage(
         achievements,
         audioSettings,
         steeringSettings,
+        bloodSettings,
         onStartFailed = {
             startFailed = true
             exitToMenu()
@@ -196,6 +200,7 @@ private fun rememberRun(
     achievements: KeyValueAchievementStore,
     audioSettings: AudioSettings,
     steeringSettings: SteeringSettings,
+    bloodSettings: BloodSettings,
     onStartFailed: () -> Unit,
     onExitToMenu: () -> Unit,
 ): ComposeGame? {
@@ -237,6 +242,7 @@ private fun rememberRun(
             onExitToMenu = onExitToMenu,
             audioSettings = audioSettings,
             steeringSettings = steeringSettings,
+            bloodSettings = bloodSettings,
         )
         game.setScreen(GameScreen(game, env, id, difficulty))
         value = game

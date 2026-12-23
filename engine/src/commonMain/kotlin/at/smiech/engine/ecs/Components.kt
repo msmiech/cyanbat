@@ -22,11 +22,37 @@ data class TransformComponent(var rect: Rect) : Component {
     private var fromLeft = Float.NaN
     private var fromTop = Float.NaN
 
-    /** Remembers where the box stands now, as where the next tick moves it from. */
+    /** How far a blow has knocked what is drawn off its box, in frame pixels; see [knock]. */
+    private var knockX = 0f
+    private var knockY = 0f
+
+    /**
+     * Remembers where the box stands now, as where the next tick moves it from, and settles
+     * whatever a blow has knocked out of place part of the way back.
+     */
     fun remember() {
         fromLeft = rect.left
         fromTop = rect.top
+        if (knockX != 0f || knockY != 0f) {
+            knockX = settled(knockX)
+            knockY = settled(knockY)
+        }
     }
+
+    /**
+     * Knocks what is drawn [dx] and [dy] frame pixels off its box, to settle back over the next few
+     * ticks: how a blow is seen to land on something with weight. For the eye alone, like the rest
+     * of the drawn offset - the box, and so every collision, stays where it is. A second blow
+     * before it has settled takes over from the first rather than adding to it, so a burst of fire
+     * cannot walk a creature away from the box that is hit.
+     */
+    fun knock(dx: Float, dy: Float) {
+        knockX = dx
+        knockY = dy
+    }
+
+    private fun settled(knock: Float): Float =
+        if (abs(knock) < KNOCK_GONE) 0f else knock * KNOCK_SETTLING
 
     /**
      * For a box made this tick off [source] - a shot off its gun, a wake off the bat's back - which
@@ -41,14 +67,15 @@ data class TransformComponent(var rect: Rect) : Component {
     /**
      * How far to shift the box sideways, in frame pixels, to draw it at [interpolation] (0..1) of
      * the way from where it stood before the last tick to [rect]; see [World.interpolation]. Add it
-     * to the box's x before rounding to the pixel, as the box itself is rounded.
+     * to the box's x before rounding to the pixel, as the box itself is rounded. Whatever a blow
+     * has knocked it by is in it too; see [knock].
      */
     fun drawOffsetX(interpolation: Float): Float =
-        if (glides()) (fromLeft - rect.left) * (1f - interpolation) else 0f
+        knockX + if (glides()) (fromLeft - rect.left) * (1f - interpolation) else 0f
 
     /** As [drawOffsetX], downward. */
     fun drawOffsetY(interpolation: Float): Float =
-        if (glides()) (fromTop - rect.top) * (1f - interpolation) else 0f
+        knockY + if (glides()) (fromTop - rect.top) * (1f - interpolation) else 0f
 
     /**
      * Whether the last tick moved the box as flying does: known where it was, and not further than
@@ -65,6 +92,10 @@ data class TransformComponent(var rect: Rect) : Component {
          * is the finger's jump and drawn as one.
          */
         const val SNAP_DISTANCE = 32f
+
+        /** How much of a [knock] is left a tick later, and how little of one is none. */
+        const val KNOCK_SETTLING = 0.72f
+        const val KNOCK_GONE = 0.4f
     }
 }
 
@@ -591,6 +622,8 @@ data class AuraColors(val rim: Int, val core: Int, val spark: Int, val bolt: Int
  *   first and quickly dimmer, like a flash.
  * @param removeWhenFaded whether the entity is removed once the light has faded: true for an entity
  *   that is only the light, such as the flash where a shot struck.
+ * @param bloom how strongly it glows in the air round its source, 0..1, where a [GlowSystem] draws
+ *   it: all of it for fire, none for a light that is only there to see by.
  */
 class LightComponent(
     var color: Int,
@@ -598,6 +631,7 @@ class LightComponent(
     var intensity: Float = 1f,
     val fadeSeconds: Float = 0f,
     val removeWhenFaded: Boolean = false,
+    val bloom: Float = 1f,
 ) : Component {
     /** How long it has been fading, advanced by [LightingSystem]. */
     var elapsed: Float = 0f

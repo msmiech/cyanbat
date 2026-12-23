@@ -68,6 +68,7 @@
     <string name="settings_music_title">Muzyka</string>
     <string name="settings_sound_title">Dźwięki</string>
     <string name="settings_vibration_title">Wibracje</string>
+    <string name="settings_blood_title">Krew</string>
     <string name="settings_stick_title">Gałka na ekranie</string>
     <string name="settings_stick_sensitivity_title">Czułość gałki</string>
     <string name="stick_sensitivity_low">Niska</string>
