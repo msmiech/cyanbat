@@ -26,6 +26,14 @@ import kotlin.math.max
  * the hottest streaks get the 808s, rolling hats and chopped voices a rung apart.
  * SUPERNOVA adds the boss's heavy layer; past it the music has nothing left to add.
  *
+ * The kit and the tune, which take two rungs each, spend the first of them far off: quiet under the
+ * mix, a promise of what the next rung brings, so that no rung goes by unheard ([Place]).
+ *
+ * The layers make room for each other as they stack up ([STANDING]). One steps back for another in
+ * its own register - the bass's sub for the 808s, the pads for the tune - so each arrival is heard
+ * rather than piled on, and the tune moves up as the beat grows, to stay on top of it. The 808s also
+ * pump: the pads and the bass dip as each one strikes ([PUMP]).
+ *
  * At the edges of the action, a hit is a thud, the music briefly ducking under a
  * low-pass; the level-up dialog, which holds the run still, keeps the music going
  * under a muffle that lifts as the pick is made.
@@ -38,8 +46,8 @@ import kotlin.math.max
  * had ended. Its exit is the screen's: the music stops dead as the boss goes down, handing over to
  * the victory fanfare.
  *
- * Every layer change lands on the beat, or for a slam on the bar, because [LayeredMusic] schedules
- * it; this class only says what should be playing.
+ * Every layer change lands on the beat, or for a slam, the heavy layer or the tune on the bar,
+ * because [LayeredMusic] schedules it; this class only says what should be playing.
  *
  * On the endless stage there is no last wave for the floor to rise toward: it rises with every wave
  * of the run instead ([endlessIntensity]), with the combo building on it as ever, so the layers come
@@ -61,10 +69,16 @@ class MusicDirector(
     bossArriving: Boolean = false,
 ) {
     /** What each layer was last set to, so a level is only ordered when it changes. */
-    private val ordered = FloatArray(MusicLayer.entries.size) { -1f }
+    private val ordered = FloatArray(MusicLayer.entries.size)
+
+    /** Where each layer stands: the combo's and the wave's doing, whatever a break has cut. */
+    private val places = Array(MusicLayer.entries.size) { Place.OUT }
 
     private val beatSeconds = (60.0 / grid.beatsPerMinute).toFloat()
     private val barSeconds = beatSeconds * grid.beatsPerBar
+
+    /** Which layers came forward this frame; only [update]'s, kept to spare it an allocation. */
+    private val arriving = BooleanArray(MusicLayer.entries.size)
 
     /** Time left in a break; above zero, only the [BREAK] layers are up over the bed. */
     private var breakSeconds = 0f
@@ -79,12 +93,16 @@ class MusicDirector(
     private var thud = 0f
 
     init {
-        order(MusicLayer.BED, 1f, Quantum.IMMEDIATE, fadeBeats = 0f)
+        music.setPump(MusicLayer.BOOM.ordinal, MusicLayer.entries.map { PUMP[it] ?: 0f })
+        places[MusicLayer.BED.ordinal] = Place.NEAR
         if (bossArriving) {
             // Nothing has played yet, so the break is up from the top rather than a beat in.
-            for (layer in BREAK) order(layer, 1f, Quantum.IMMEDIATE, fadeBeats = 0f)
+            places.fill(Place.NEAR)
+            for (layer in BREAK) order(layer, level(layer), Quantum.IMMEDIATE, fadeBeats = 0f)
             onBossArrived()
         }
+        val bed = level(MusicLayer.BED)
+        order(MusicLayer.BED, bed, Quantum.IMMEDIATE, fadeBeats = 0f)
     }
 
     /**
@@ -115,40 +133,52 @@ class MusicDirector(
                 difficulty
             )
 
-        // The highest layer still up that the music no longer calls for, if any.
+        // A layer called for comes in at once. A lost streak takes one away a beat, from the top
+        // down, so a hit at a high streak winds the music down over a few beats instead of
+        // collapsing it to the floor at once.
         var release: MusicLayer? = null
         for (layer in LAYERED) {
-            val wanted = when {
-                breaking -> layer in BREAK
-                bossFight -> true
+            val called = when {
+                breaking || bossFight -> Place.NEAR
                 layer == MusicLayer.FURY ->
-                    comboMultiplier >= ComboHeat.SUPERNOVA || endless && waveIndex >= ENDLESS_FURY_WAVE
+                    if (comboMultiplier >= ComboHeat.SUPERNOVA ||
+                        endless && waveIndex >= ENDLESS_FURY_WAVE
+                    ) Place.NEAR else Place.OUT
 
-                else -> intensity >= threshold(layer) - EPSILON
+                else -> place(layer, intensity)
             }
-            when {
-                wanted -> {
-                    // The heavy layer always comes in on a downbeat, for the boss's slam or a
-                    // supernova streak alike.
-                    val quantum =
-                        if (slamming || layer == MusicLayer.FURY) Quantum.BAR else Quantum.BEAT
-                    order(
-                        layer,
-                        1f,
-                        quantum,
-                        if (slamming) SLAM_FADE_BEATS else LayeredMusic.DEFAULT_FADE_BEATS
-                    )
-                }
-                // The break is a cut, all at once on the beat: the gap is what makes the slam land.
-                breaking -> order(layer, 0f, Quantum.BEAT, BREAK_FADE_BEATS)
-                ordered[layer.ordinal] == 1f -> release = layer
-            }
+            val before = places[layer.ordinal]
+            if (called < before) release = layer
+            arriving[layer.ordinal] = called > before
+            if (called > before) places[layer.ordinal] = called
         }
-        // A lost streak takes one layer a beat, from the top down, so a hit at a high streak winds
-        // the music down over a few beats instead of collapsing it to the floor at once.
         if (release != null && releaseSeconds <= 0f) {
-            order(release, 0f, Quantum.BEAT, RELEASE_FADE_BEATS)
+            places[release.ordinal] = if (release == MusicLayer.FURY) Place.OUT
+            else place(release, intensity)
             releaseSeconds = beatSeconds
+        } else {
+            release = null
+        }
+
+        for (layer in MusicLayer.entries) {
+            // The heavy layer always comes in on a downbeat, for the boss's slam or a supernova
+            // streak alike, and so does the tune, to start on a phrase of it.
+            val quantum = if (layer in ON_THE_BAR) Quantum.BAR else Quantum.BEAT
+            when {
+                // The break is a cut, all at once on the beat: the gap is what makes the slam land.
+                breaking && layer != MusicLayer.BED && layer !in BREAK ->
+                    order(layer, 0f, Quantum.BEAT, BREAK_FADE_BEATS)
+
+                slamming -> order(layer, level(layer), Quantum.BAR, SLAM_FADE_BEATS)
+                layer == release -> order(layer, level(layer), Quantum.BEAT, RELEASE_FADE_BEATS)
+                arriving[layer.ordinal] && places[layer.ordinal] == Place.FAR ->
+                    order(layer, level(layer), Quantum.BEAT, FAR_FADE_BEATS)
+
+                arriving[layer.ordinal] ->
+                    order(layer, level(layer), quantum, LayeredMusic.DEFAULT_FADE_BEATS)
+                // Making room for another, or taking it back.
+                else -> order(layer, level(layer), quantum, STANDING_FADE_BEATS)
+            }
         }
         slamming = false
 
@@ -174,6 +204,19 @@ class MusicDirector(
         breakSeconds = barSeconds * PHASE_BREAK_BARS
     }
 
+    /** How loud [layer] is where it stands, making room for whatever has arrived over it. */
+    private fun level(layer: MusicLayer): Float = when (places[layer.ordinal]) {
+        Place.OUT -> 0f
+        Place.FAR -> FORESHADOWED[layer] ?: 0f
+        Place.NEAR -> {
+            var level = 1f
+            for (move in STANDING[layer].orEmpty()) {
+                if (places[move.arriving.ordinal] == Place.NEAR) level = move.level
+            }
+            level
+        }
+    }
+
     /** Sets [layer] to [level], unless that is what it was last set to. */
     private fun order(layer: MusicLayer, level: Float, quantum: Quantum, fadeBeats: Float) {
         if (ordered[layer.ordinal] == level) return
@@ -181,8 +224,70 @@ class MusicDirector(
         music.setLayerLevel(layer.ordinal, level, quantum, fadeBeats)
     }
 
+    /** Where a layer stands in the mix, from the back. */
+    enum class Place {
+        OUT,
+
+        /** Heard at a distance, a rung before its own; see [FORESHADOWED]. */
+        FAR,
+
+        /** In its place among the others, at the level [STANDING] gives it. */
+        NEAR,
+    }
+
+    /** The level a layer moves to once [arriving] is up. */
+    private class Move(val arriving: MusicLayer, val level: Float)
+
     companion object {
-        /** Every layer the director turns up and down, bottom up; the bed is always up. */
+        /**
+         * Who makes room for whom: the level a layer plays at once others have arrived, 1 before
+         * any has. The last in each list to be up counts, so each runs in [MusicLayer]'s order.
+         *
+         * The generators level the stems to this table (`STANDING` in `tools/musicsynth.py`), so
+         * that every arrival adds an even step to the music; `MusicStemTest` holds them to it.
+         */
+        private val STANDING: Map<MusicLayer, List<Move>> = mapOf(
+            // The pads step back for the tune, and again for the voices.
+            MusicLayer.BED to listOf(Move(MusicLayer.LEAD, 0.85f), Move(MusicLayer.CHOP, 0.75f)),
+            // The bass's sub gives the floor to the 808s.
+            MusicLayer.PULSE to listOf(Move(MusicLayer.BOOM, 0.75f)),
+            MusicLayer.DRIVE to listOf(Move(MusicLayer.FURY, 0.8f)),
+            // The tune is the one that moves up, to ride over the beat growing under it.
+            MusicLayer.LEAD to listOf(
+                Move(MusicLayer.LEAD, 0.8f),
+                Move(MusicLayer.BOOM, 0.9f),
+                Move(MusicLayer.CHOP, 1f),
+            ),
+            MusicLayer.BOOM to listOf(Move(MusicLayer.FURY, 0.85f)),
+            MusicLayer.ROLL to listOf(Move(MusicLayer.FURY, 0.85f)),
+            MusicLayer.CHOP to listOf(Move(MusicLayer.FURY, 0.85f)),
+        )
+
+        /** How far each layer dips as an 808 strikes; the drums and the tune hold their ground. */
+        private val PUMP = mapOf(MusicLayer.BED to 0.35f, MusicLayer.PULSE to 0.4f)
+
+        /**
+         * The layers two rungs over the one under them, which are heard far off on the first, at
+         * these levels: there to be noticed, not yet to be followed. The tune, which carries, needs
+         * less than the kit. The pulse is not one of them, though it is two rungs over nothing, so
+         * the first stage opens on its bed alone.
+         */
+        private val FORESHADOWED = mapOf(MusicLayer.DRIVE to 0.6f, MusicLayer.LEAD to 0.4f)
+
+        /** The layers that wait for a downbeat, where the rest come in on any beat. */
+        private val ON_THE_BAR = setOf(MusicLayer.LEAD, MusicLayer.FURY)
+
+        /** Where [layer] stands at [intensity]; not the heavy layer, which intensity never calls. */
+        fun place(layer: MusicLayer, intensity: Float): Place {
+            val over = intensity - threshold(layer) + EPSILON
+            return when {
+                over >= 0f -> Place.NEAR
+                layer in FORESHADOWED && over >= -COMBO_STEP -> Place.FAR
+                else -> Place.OUT
+            }
+        }
+
+        /** Every layer the director brings in and out, bottom up; the bed is always up. */
         private val LAYERED = MusicLayer.entries - MusicLayer.BED
 
         /**
@@ -267,6 +372,12 @@ class MusicDirector(
 
         /** Sums of tenths do not always land on a tenth in floating point. */
         private const val EPSILON = 1e-4f
+
+        /** A layer far off drifts in rather than lands. */
+        private const val FAR_FADE_BEATS = 1f
+
+        /** Slow enough that making room is not heard as a move of its own. */
+        private const val STANDING_FADE_BEATS = 2f
 
         /** A layer a lost streak takes away plays out its beat and fades over the next. */
         private const val RELEASE_FADE_BEATS = 1f

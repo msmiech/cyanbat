@@ -88,6 +88,7 @@ class RunMusicTest {
         ) = Unit
 
         override fun setMuffle(amount: Float) = Unit
+        override fun setPump(by: Int, depths: List<Float>) = Unit
         override fun setVolume(volume: Float) = Unit
         override fun dispose() = pause()
     }

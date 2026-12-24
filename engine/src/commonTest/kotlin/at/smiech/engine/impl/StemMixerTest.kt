@@ -137,6 +137,69 @@ class StemMixerTest {
         }
     }
 
+    /**
+     * The pump: a held note of the bass pushes the other layer down as it strikes and lets it swell
+     * back while it still rings.
+     */
+    @Test
+    fun `a layer gives way as the pumping one strikes and swells back under it`() {
+        val mixer = StemMixer(
+            listOf(
+                constantClip(8192, frames = 64000, sampleRate = rate),
+                constantClip(16384, frames = 64000, sampleRate = rate),
+            ),
+            grid,
+        )
+        mixer.setPump(by = 1, depths = listOf(0.5f, 1f))
+        mixer.setLayerLevel(0, 1f, Quantum.IMMEDIATE, 0f)
+        assertEquals(0.25f, render(mixer, beat)[beat - 1], 0.001f, "nothing to give way to")
+
+        mixer.setLayerLevel(1, 1f, Quantum.BEAT, 0f)
+        val out = render(mixer, 5 * beat)
+        val struck = out.sliceArray(beat until beat + beat / 4).min() - 0.5f
+        assertTrue(struck in 0.12f..0.17f, "down by most of its depth: $struck")
+        assertEquals(0.75f, out[5 * beat - 1], 0.01f, "and back while the note rings on")
+    }
+
+    /**
+     * The same with a note that is a wave, as an 808 is, rather than a level: its peaks stand over
+     * its average for as long as it rings, and that is not a strike.
+     */
+    @Test
+    fun `a layer swells back under a note still ringing`() {
+        val hum = ShortArray(64000) { (sin(2 * PI * 60 * it / rate) * 16384).toInt().toShort() }
+        val mixer = StemMixer(
+            listOf(
+                constantClip(8192, frames = 64000, sampleRate = rate),
+                ImaAdpcmClip.parse(imaAdpcmWav(hum, channels = 1, sampleRate = rate)),
+            ),
+            grid,
+        )
+        mixer.setPump(by = 1, depths = listOf(0.5f, 0f))
+        mixer.setLayerLevel(0, 1f, Quantum.IMMEDIATE, 0f)
+        mixer.setLayerLevel(1, 1f, Quantum.IMMEDIATE, 0f)
+        val out = render(mixer, 5 * beat)
+
+        // Over whole cycles of the hum, all that is left is the other layer.
+        assertTrue(out.sliceArray(200 until 200 + rate / 10).average() < 0.17, "down at first")
+        assertEquals(0.25, out.sliceArray(4 * beat until 5 * beat).average(), 0.01, "then back")
+    }
+
+    @Test
+    fun `without a pump a loud layer leaves the others alone`() {
+        val mixer = StemMixer(
+            listOf(
+                constantClip(8192, frames = 64000, sampleRate = rate),
+                constantClip(16384, frames = 64000, sampleRate = rate),
+            ),
+            grid,
+        )
+        mixer.setLayerLevel(0, 1f, Quantum.IMMEDIATE, 0f)
+        mixer.setLayerLevel(1, 1f, Quantum.IMMEDIATE, 0f)
+        val out = render(mixer, beat)
+        assertTrue(out.drop(100).all { abs(it - 0.75f) < 0.001f })
+    }
+
     @Test
     fun `muffling takes the treble out and leaves the bass`() {
         fun level(hz: Double, muffle: Float): Double {

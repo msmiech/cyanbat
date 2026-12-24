@@ -14,7 +14,9 @@ action. Past the tune the layers are a trap beat growing under the stage's own i
   compared against each layer's threshold. The combo counts in rungs of the HUD's heat ladder
   (`ComboHeat.rung`), not steps of the multiplier, every rung up to SUPERNOVA, so a new title on the
   readout and a new layer land together. Under the tune the thresholds are two rungs apart, over it
-  one; fury is the boss's, or a SUPERNOVA streak's. A hit is a thud (a muffle and a dip), and the
+  one; the kit and the tune, which take two, are heard far off on the first (`Place.FAR`), so no
+  rung goes by unheard. Fury is the boss's, or a SUPERNOVA streak's. It and the tune wait for a
+  downbeat, the rest for a beat. A hit is a thud (a muffle and a dip), and the
   streak it cost winds the music down a layer a beat, top first, rather than all at once. The
   level-up dialog holds the music under a muffle instead of pausing it. The boss and each boss phase
   get a break - the kit, the 808s and fury out, the bass, hats, tune and voices driving on, the
@@ -24,6 +26,20 @@ action. Past the tune the layers are a trap beat growing under the stage's own i
   boss's death stops it dead and hands over to the victory's fanfare, and the bat's death to the
   game over's track. That one belongs to the run while the bat falls and to `GameOverScreen` after,
   and plays on across the change; each holds it while the player is away.
+- The layers make room for each other: `MusicDirector`'s `STANDING` says what level each plays at
+  once others have arrived over it. The pads step back for the tune, the bass's sub for the 808s,
+  and the tune moves up as the beat grows, to stay on top of it. Layers yield only to one in their
+  own register; when everything stepped back for everything, an arrival took away what it added.
+- The stems are leveled to that ladder, not by their scripts. `ladder` in `tools/musicsynth.py`
+  solves for the gain that has each layer lift the mix by its step in `RUNGS`, over what is playing
+  by then at the levels the game plays it, heard in full and through a phone's speaker. A script's
+  own gains set the balance inside a stem and nothing between stems. `STANDING` is therefore
+  declared twice, there and in the director: change both, and generate every stage's stems, the
+  Naga's, the endless stage's and the remixes again. `MusicStemTest` checks that every layer adds a
+  step to every piece. `carry` gives the layers built on low notes the overtones a phone needs.
+- The 808s pump (`LayeredMusic.setPump`): the pads and the bass dip as each one strikes and swell
+  back under it, which is how a phone that cannot play the note still lets it be felt. `StemMixer`
+  reads the strikes off the boom's stem as it mixes.
 - `StemMixer` (`:engine`, common) decodes the stems as it mixes and lands every change on the
   music's grid (`MusicGrid`, `Quantum`): a layer coming in is all the way up on the beat, one going
   out plays out its beat first. It also runs the muffle, a swept low-pass.

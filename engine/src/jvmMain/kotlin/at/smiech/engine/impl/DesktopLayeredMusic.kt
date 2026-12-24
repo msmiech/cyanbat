@@ -62,6 +62,8 @@ class DesktopLayeredMusic(
 
     override fun setMuffle(amount: Float) = mixer.setMuffle(amount)
 
+    override fun setPump(by: Int, depths: List<Float>) = mixer.setPump(by, depths)
+
     override fun setVolume(volume: Float) = mixer.setVolume(volume)
 
     override fun dispose() {

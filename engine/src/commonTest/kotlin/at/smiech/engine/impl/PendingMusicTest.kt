@@ -18,6 +18,7 @@ class PendingMusicTest {
         val levels = FloatArray(layerCount) { -1f }
         val quanta = arrayOfNulls<Quantum>(layerCount)
         var lastMuffle = -1f
+        var lastPump: Pair<Int, List<Float>>? = null
         var lastVolume = -1f
         var disposed = false
         override var isPlaying = false
@@ -36,6 +37,10 @@ class PendingMusicTest {
 
         override fun setMuffle(amount: Float) {
             lastMuffle = amount
+        }
+
+        override fun setPump(by: Int, depths: List<Float>) {
+            lastPump = by to depths
         }
 
         override fun setVolume(volume: Float) {
@@ -76,6 +81,7 @@ class PendingMusicTest {
         pending.setLayerLevel(2, 0.5f, Quantum.BEAT, 0.5f)
         pending.setLayerLevel(2, 0.75f, Quantum.BEAT, 0.5f)
         pending.setMuffle(0.4f)
+        pending.setPump(2, listOf(0.3f, 0f, 0f))
         pending.setVolume(0.6f)
         pending.play()
         assertTrue(pending.isPlaying, "playing, as far as the game can tell")
@@ -86,6 +92,7 @@ class PendingMusicTest {
         assertContentEquals(floatArrayOf(1f, 0f, 0.75f), music.levels)
         assertTrue(music.quanta.all { it == Quantum.IMMEDIATE }, "nothing to wait for a beat of")
         assertEquals(0.4f, music.lastMuffle)
+        assertEquals(2 to listOf(0.3f, 0f, 0f), music.lastPump)
         assertEquals(0.6f, music.lastVolume)
         assertTrue(music.isPlaying)
     }
