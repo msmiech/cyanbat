@@ -65,6 +65,9 @@ class StemMixer(stems: List<ImaAdpcmClip>, grid: MusicGrid) {
     @Volatile
     private var volumeTarget = 1f
 
+    @Volatile
+    private var pump: Pump? = null
+
     /** Frames rendered since the top. The grid is counted from here, as the stems are. */
     var position = 0L
         private set
@@ -87,12 +90,22 @@ class StemMixer(stems: List<ImaAdpcmClip>, grid: MusicGrid) {
     private var rightState1 = 0f
     private var rightState2 = 0f
 
+    // How loud the pumping layer is: as it strikes, and lagging behind that; see [follow].
+    private var strike = 0f
+    private var sustain = 0f
+
     private val mix = FloatArray(CHUNK_FRAMES * 2)
+
+    /** How much of its dip each layer takes at each frame of the chunk, 0 to 1; see [follow]. */
+    private val dips = FloatArray(CHUNK_FRAMES)
     private val stem = FloatArray(CHUNK_FRAMES * 2)
 
     private val openHz = minOf(OPEN_HZ, OPEN_FRACTION_OF_RATE * sampleRate)
     private val smoothing = 1f - exp(-CHUNK_FRAMES / (GLIDE_SECONDS * sampleRate))
     private val transportStep = 1f / (sampleRate * DECLICK_SECONDS)
+    private val strikeRise = perFrame(STRIKE_RISE_SECONDS)
+    private val strikeFall = perFrame(STRIKE_FALL_SECONDS)
+    private val sustainPace = perFrame(SUSTAIN_SECONDS)
 
     /** Game thread. See [at.smiech.engine.LayeredMusic.setLayerLevel]. */
     fun setLayerLevel(layer: Int, level: Float, quantum: Quantum, fadeBeats: Float) {
@@ -105,6 +118,13 @@ class StemMixer(stems: List<ImaAdpcmClip>, grid: MusicGrid) {
     /** Game thread. See [at.smiech.engine.LayeredMusic.setMuffle]. */
     fun setMuffle(amount: Float) {
         muffleTarget = amount.coerceIn(0f, 1f)
+    }
+
+    /** Game thread. See [at.smiech.engine.LayeredMusic.setPump]. */
+    fun setPump(by: Int, depths: List<Float>) {
+        require(by in 0 until layerCount) { "No layer $by in music of $layerCount" }
+        require(depths.size == layerCount) { "${depths.size} depths for $layerCount layers" }
+        pump = Pump(by, FloatArray(layerCount) { depths[it].coerceIn(0f, 1f) })
     }
 
     /** Game thread. See [at.smiech.engine.LayeredMusic.setVolume]. */
@@ -153,17 +173,14 @@ class StemMixer(stems: List<ImaAdpcmClip>, grid: MusicGrid) {
         }
 
         mix.fill(0f, 0, count * 2)
-        for (index in layers.indices) {
-            if (audible == 0) break
-            cursors[index].read(stem, 0, audible)
-            val layer = layers[index]
-            if (layer.isSilentThrough(position, position + audible)) continue
-            for (f in 0 until audible) {
-                val gain = layer.gainAt(position + f)
-                mix[2 * f] += stem[2 * f] * gain
-                mix[2 * f + 1] += stem[2 * f + 1] * gain
+        if (audible > 0) {
+            // The pumping layer first and alone, so the mix is its sound for [follow] to read.
+            val pump = pump
+            val pumping = pump != null && follow(add(pump.by, audible, depth = 0f), audible)
+            for (index in layers.indices) {
+                if (index == pump?.by) continue
+                add(index, audible, if (pumping) pump.depths[index] else 0f)
             }
-            layer.settle(position + audible)
         }
 
         // Glided once per chunk and interpolated across it, so a caller setting these every frame
@@ -210,6 +227,51 @@ class StemMixer(stems: List<ImaAdpcmClip>, grid: MusicGrid) {
         position += count
     }
 
+    /**
+     * Decodes the next [frames] frames of layer [index] and adds them to the mix at its level,
+     * dipping by [depth] of [dips]. False if it is silent throughout and added nothing.
+     */
+    private fun add(index: Int, frames: Int, depth: Float): Boolean {
+        cursors[index].read(stem, 0, frames)
+        val layer = layers[index]
+        if (layer.isSilentThrough(position, position + frames)) return false
+        for (f in 0 until frames) {
+            val gain = layer.gainAt(position + f) * (1f - depth * dips[f])
+            mix[2 * f] += stem[2 * f] * gain
+            mix[2 * f + 1] += stem[2 * f + 1] * gain
+        }
+        layer.settle(position + frames)
+        return true
+    }
+
+    /**
+     * Works out [dips] from the mix, which holds the pumping layer alone. False if there are none,
+     * as whenever that layer has been silent for a moment.
+     *
+     * It reads a level off the layer that jumps with a strike, and another that lags behind the
+     * first, and dips by how far apart they are. So a note's start is a dip and the rest of it is
+     * not, however long an 808 rings, and the dip is as deep whatever level the stem is at. The
+     * second follows the first rather than the sound: a ringing note's peaks stand over its average
+     * for as long as it rings, and measured against that it would hold the layers down throughout.
+     */
+    private fun follow(heard: Boolean, frames: Int): Boolean {
+        if (!heard && strike < SILENCE) {
+            strike = 0f
+            sustain = 0f
+            return false
+        }
+        for (f in 0 until frames) {
+            val level = max(abs(mix[2 * f]), abs(mix[2 * f + 1]))
+            strike += (level - strike) * (if (level > strike) strikeRise else strikeFall)
+            sustain += (strike - sustain) * sustainPace
+            dips[f] = (REACH * (strike - sustain) / (strike + SILENCE)).coerceIn(0f, 1f)
+        }
+        return true
+    }
+
+    /** How much of the way a one-pole follower goes each frame to take [seconds] over most of it. */
+    private fun perFrame(seconds: Float): Float = 1f - exp(-1f / (seconds * sampleRate))
+
     /** Picks up whatever the game thread has ordered since the last chunk. */
     private fun takeOrders() {
         val current = orders
@@ -237,6 +299,8 @@ class StemMixer(stems: List<ImaAdpcmClip>, grid: MusicGrid) {
         }
         position = 0L
         hasEnded = false
+        strike = 0f
+        sustain = 0f
     }
 
     /**
@@ -317,6 +381,9 @@ class StemMixer(stems: List<ImaAdpcmClip>, grid: MusicGrid) {
     /** What the game thread last asked of one layer. */
     private class Order(val level: Float, val quantum: Quantum, val fadeBeats: Float)
 
+    /** The layer the others give way to, and how far each does; see [setPump]. */
+    private class Pump(val by: Int, val depths: FloatArray)
+
     /** A straight line from [from] at [start] to [to] at [end], held flat either side. */
     private class Ramp(val start: Long, val end: Long, val from: Float, val to: Float) {
         fun at(frame: Long): Float = when {
@@ -385,6 +452,26 @@ class StemMixer(stems: List<ImaAdpcmClip>, grid: MusicGrid) {
 
         /** The shortest fade a layer is given, however short it is asked to be: 2 ms, no click. */
         const val MIN_FADE_FRAMES = 48L
+
+        /**
+         * How fast a strike of the pumping layer is heard, and how long it takes to let go: quick
+         * enough to be out of the way of the strike itself, slow enough down that it swells back
+         * rather than flutters with the bass's own cycles.
+         */
+        const val STRIKE_RISE_SECONDS = 0.004f
+        const val STRIKE_FALL_SECONDS = 0.09f
+
+        /** How far the lagging level is behind: about as long as the layers take to swell back. */
+        const val SUSTAIN_SECONDS = 0.25f
+
+        /**
+         * How much a strike over a note still ringing counts for: at this, one a third louder than
+         * what it lands on takes the whole dip, as the 808s' do, which seldom fall silent between.
+         */
+        const val REACH = 4f
+
+        /** A level too low to pump anything by, some 60 dB down. */
+        const val SILENCE = 1e-3f
 
         /** The muffle filter's cutoff with no muffle, before it is taken out of the signal. */
         const val OPEN_HZ = 9000f

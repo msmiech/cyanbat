@@ -19,10 +19,17 @@ private class RecordingMusic : LayeredMusic {
     val orders = mutableListOf<Order>()
     var muffled = 0f
     var loudness = 1f
+    var pumpedBy: MusicLayer? = null
+    var dips = emptyList<Float>()
 
     fun level(layer: MusicLayer): Float = orders.lastOrNull { it.layer == layer }?.level ?: 0f
 
     fun playing(): Set<MusicLayer> = MusicLayer.entries.filter { level(it) > 0f }.toSet()
+
+    /** The layers in their place in the mix, rather than heard far off or not at all. */
+    fun near(): Set<MusicLayer> = MusicLayer.entries.filter { level(it) > 0.7f }.toSet()
+
+    fun isFar(layer: MusicLayer): Boolean = level(layer) > 0f && layer !in near()
 
     override val layerCount = MusicLayer.entries.size
     override val isPlaying = true
@@ -34,6 +41,11 @@ private class RecordingMusic : LayeredMusic {
 
     override fun setMuffle(amount: Float) {
         muffled = amount
+    }
+
+    override fun setPump(by: Int, depths: List<Float>) {
+        pumpedBy = MusicLayer.entries[by]
+        dips = depths
     }
 
     override fun setVolume(volume: Float) {
@@ -83,25 +95,25 @@ class MusicDirectorTest {
     @Test
     fun `the drums come in with the last wave whatever the streak`() {
         director().fly(waveIndex = 4, combo = 1)
-        assertEquals(setOf(MusicLayer.BED, MusicLayer.PULSE, MusicLayer.DRIVE), music.playing())
+        assertEquals(setOf(MusicLayer.BED, MusicLayer.PULSE, MusicLayer.DRIVE), music.near())
     }
 
     @Test
     fun `the melody is earned`() {
         val director = director()
         director.fly(waveIndex = 2, combo = 5)
-        assertEquals(0f, music.level(MusicLayer.LEAD), "FLAME in the third wave is not enough")
+        assertTrue(music.isFar(MusicLayer.LEAD), "FLAME in the third wave is not enough")
         director.fly(waveIndex = 2, combo = 6)
-        assertEquals(1f, music.level(MusicLayer.LEAD), "BLAZE is")
+        assertTrue(MusicLayer.LEAD in music.near(), "BLAZE is")
     }
 
     @Test
     fun `the last wave gives the melody to any fire at all`() {
         val director = director()
         director.fly(waveIndex = 4, combo = 1)
-        assertEquals(0f, music.level(MusicLayer.LEAD))
+        assertTrue(music.isFar(MusicLayer.LEAD), "calling from far off without one")
         director.fly(waveIndex = 4, combo = 2)
-        assertEquals(1f, music.level(MusicLayer.LEAD))
+        assertTrue(MusicLayer.LEAD in music.near())
     }
 
     /**
@@ -122,7 +134,8 @@ class MusicDirectorTest {
     @Test
     fun `a harder stage opens with its pulse already moving`() {
         director(difficulty = 1.7f).fly()
-        assertEquals(setOf(MusicLayer.BED, MusicLayer.PULSE), music.playing())
+        assertEquals(setOf(MusicLayer.BED, MusicLayer.PULSE), music.near())
+        assertTrue(music.isFar(MusicLayer.DRIVE), "and its kit calling from far off")
     }
 
     @Test
@@ -276,9 +289,9 @@ class MusicDirectorTest {
     fun `the first wave's melody waits for FIRESTORM`() {
         val director = director()
         director.fly(waveIndex = 0, combo = 12)
-        assertEquals(0f, music.level(MusicLayer.LEAD), "WILDFIRE is not enough")
+        assertTrue(music.isFar(MusicLayer.LEAD), "WILDFIRE is not enough")
         director.fly(waveIndex = 0, combo = 13)
-        assertEquals(1f, music.level(MusicLayer.LEAD), "FIRESTORM is")
+        assertTrue(MusicLayer.LEAD in music.near(), "FIRESTORM is")
     }
 
     /** Over the tune the layers come a rung apart: the hotter the fire, the more each rung brings. */
@@ -315,25 +328,107 @@ class MusicDirectorTest {
     @Test
     fun `a hit winds the trap beat down to the floor a layer a beat`() {
         val director = director()
-        director.fly(waveIndex = 4, combo = 25)
+        director.fly(waveIndex = 1, combo = 25)
         assertEquals(1f, music.level(MusicLayer.CHOP))
         val beforeHit = music.orders.size
 
         director.onPlayerHit()
-        director.fly(waveIndex = 4, combo = 1)
+        director.fly(waveIndex = 1, combo = 1)
         assertEquals(0f, music.level(MusicLayer.CHOP), "the top layer goes first")
         assertEquals(1f, music.level(MusicLayer.ROLL), "and the rest wait their turn")
 
         // A beat at 120 is half a second; fly a tick at a time, as the game does.
-        repeat(120) { director.fly(waveIndex = 4, combo = 1) }
-        assertEquals(setOf(MusicLayer.BED, MusicLayer.PULSE, MusicLayer.DRIVE), music.playing())
+        repeat(150) { director.fly(waveIndex = 1, combo = 1) }
+        assertEquals(setOf(MusicLayer.BED, MusicLayer.PULSE), music.playing())
         val falls = music.orders.drop(beforeHit).filter { it.level == 0f }
         assertEquals(
-            listOf(MusicLayer.CHOP, MusicLayer.ROLL, MusicLayer.BOOM, MusicLayer.LEAD),
+            listOf(
+                MusicLayer.CHOP,
+                MusicLayer.ROLL,
+                MusicLayer.BOOM,
+                MusicLayer.LEAD,
+                MusicLayer.DRIVE,
+            ),
             falls.map { it.layer },
         )
         assertTrue(falls.all { it.quantum == Quantum.BEAT && it.fadeBeats >= 1f }, "$falls")
     }
+
+    // region the mix
+
+    /**
+     * The kit and the tune take two rungs each, and the first of them is heard too: no title on the
+     * readout goes by without the music answering it.
+     */
+    @Test
+    fun `every rung of the first wave changes what is heard`() {
+        val director = director()
+        var before = emptyMap<MusicLayer, Float>()
+        for (combo in listOf(1, 2, 4, 6, 9, 13, 18, 25, 35)) {
+            director.fly(waveIndex = 0, combo = combo)
+            val now = MusicLayer.entries.associateWith { music.level(it) }
+            assertTrue(
+                now.any { (layer, level) -> level > (before[layer] ?: 0f) },
+                "x$combo brings something forward: $now"
+            )
+            before = now
+        }
+    }
+
+    @Test
+    fun `the kit and the tune are heard far off a rung before they arrive`() {
+        val director = director()
+        director.fly(combo = 4)
+        assertTrue(music.isFar(MusicLayer.DRIVE))
+        director.fly(combo = 6)
+        assertTrue(MusicLayer.DRIVE in music.near())
+        assertEquals(0f, music.level(MusicLayer.LEAD))
+        director.fly(combo = 9)
+        assertTrue(music.isFar(MusicLayer.LEAD))
+    }
+
+    @Test
+    fun `the tune arrives on a downbeat`() {
+        val director = director()
+        director.fly(combo = 13)
+        val lead = music.orders.last { it.layer == MusicLayer.LEAD }
+        assertTrue(MusicLayer.LEAD in music.near())
+        assertEquals(Quantum.BAR, lead.quantum)
+    }
+
+    /** What is under an arrival in its own register steps back, slowly, and not all at once. */
+    @Test
+    fun `the layers make room as others arrive and take it back as they go`() {
+        val director = director()
+        director.fly(combo = 6)
+        assertEquals(1f, music.level(MusicLayer.BED))
+        director.fly(combo = 13)
+        val underTheTune = music.level(MusicLayer.BED)
+        assertTrue(underTheTune in 0.7f..0.95f, "the pads step back for the tune: $underTheTune")
+        val bed = music.orders.last { it.layer == MusicLayer.BED }
+        assertTrue(bed.fadeBeats >= 1f, "too slowly to be heard as a move: $bed")
+
+        val alone = music.level(MusicLayer.PULSE)
+        val tune = music.level(MusicLayer.LEAD)
+        director.fly(combo = 18)
+        assertTrue(music.level(MusicLayer.PULSE) < alone, "the bass, for the 808s")
+        assertTrue(music.level(MusicLayer.LEAD) > tune, "and the tune rises to ride over them")
+
+        director.onPlayerHit()
+        repeat(250) { director.fly(combo = 1) }
+        assertEquals(setOf(MusicLayer.BED), music.playing())
+        assertEquals(1f, music.level(MusicLayer.BED), "the bed has the floor back")
+    }
+
+    @Test
+    fun `the 808s pump the pads and the bass and nothing else`() {
+        director()
+        assertEquals(MusicLayer.BOOM, music.pumpedBy)
+        val dipping = MusicLayer.entries.filter { music.dips[it.ordinal] > 0f }
+        assertEquals(listOf(MusicLayer.BED, MusicLayer.PULSE), dipping)
+    }
+
+    // endregion
 
     @Test
     fun `a streak won back while the music winds down keeps what is left`() {

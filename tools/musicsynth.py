@@ -47,12 +47,43 @@ LAYERS = ("bed", "pulse", "drive", "lead", "boom", "roll", "chop", "fury")
 # off what goes over it (StemMixer's CLIP_KNEE).
 MIXER_KNEE = 0.9
 
-# How much of the full mix, every layer up, may go past the knee: one sample in a thousand. The
-# loudest moments of a mix are a few peaks of different stems landing together, and leveling the
-# whole set so that even those stay under the knee costs every other moment a couple of decibels -
-# more with every layer the ladder grows. Every layer is only up at the height of a fight, a boss or
-# a streak gone supernova, where a peak the mixer rounds off is lost in the noise.
+# How much of a track may go past the knee: one sample in a thousand. The loudest moments are a few
+# peaks landing together, and leveling the whole of it so that even those stay under the knee costs
+# every other moment a couple of decibels.
 PAST_KNEE = 1e-3
+
+# The same for a stage's full mix, every layer up. It may go further, since every layer is only up
+# at the height of a fight, a boss or a streak gone supernova, and the level the top of the ladder is
+# held to is the level of every rung under it. What the mixer rounds off is still some 40 dB under
+# the music.
+FULL_MIX_PAST_KNEE = 2.5e-3
+
+# How much louder each layer makes the music as it arrives, in decibels, from the bed up; see
+# [ladder]. Even steps, so every rung of the combo is heard, with the tune's the largest: it is the
+# one a player is climbing for. Before the stems were leveled to this, the tune came in louder than
+# everything under it together, and the four layers over it added half a decibel each.
+RUNGS = {"pulse": 1.0, "drive": 1.2, "lead": 2.0, "boom": 0.9, "roll": 0.7, "chop": 0.6, "fury": 0.8}
+
+# The level the game plays a layer at once others have arrived over it: the game's MusicDirector,
+# whose table this repeats and MusicStemTest holds it to. Each entry is an arriving layer and the
+# level this one moves to for it; the last to have arrived counts.
+STANDING = {
+    "bed": (("lead", 0.85), ("chop", 0.75)),
+    "pulse": (("boom", 0.75),),
+    "drive": (("fury", 0.8),),
+    "lead": (("lead", 0.8), ("boom", 0.9), ("chop", 1.0)),
+    "boom": (("fury", 0.85),),
+    "roll": (("fury", 0.85),),
+    "chop": (("fury", 0.85),),
+    "fury": (),
+}
+
+# A phone's speaker plays next to nothing under this, in hertz.
+PHONE_HZ = 300
+
+# How much of its loudness each of the layers built on low notes may lose on a phone's speaker, in
+# decibels; see [carry].
+PHONE_LOSS = {"pulse": 8.0, "drive": 7.0, "boom": 7.5, "fury": 5.0}
 
 NOTE_NAMES = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
 
@@ -948,20 +979,123 @@ def loudness(audio: np.ndarray) -> float:
     Not its RMS, because a track heavy with 808s puts most of its energy where ears hear least, and
     one leveled by its RMS comes out sounding quieter than its neighbors.
     """
-    freqs = np.fft.rfftfreq(audio.shape[-1], 1 / OUTPUT_RATE)
+    weight, _ = _hearings(audio.shape[-1])
+    weighted = np.fft.irfft(np.fft.rfft(audio) * weight, n=audio.shape[-1])
+    return 10 * np.log10(max(np.mean(weighted ** 2), 1e-18))
+
+
+def _hearings(length: int) -> tuple[np.ndarray, np.ndarray]:
+    """What an ear makes of each bin of a loop [length] frames long at [OUTPUT_RATE], as gains: the
+    K-weighting of [loudness], on its own and through a phone's speaker."""
+    freqs = np.fft.rfftfreq(length, 1 / OUTPUT_RATE)
     ratio = freqs / 38.13
     under = ratio ** 2 / np.sqrt((1 - ratio ** 2) ** 2 + (ratio / 0.5003) ** 2)
     lift = np.sqrt((1 + (10 ** (4 / 20) * freqs / 1682.0) ** 2) / (1 + (freqs / 1682.0) ** 2))
-    weighted = np.fft.irfft(np.fft.rfft(audio) * under * lift, n=audio.shape[-1])
-    return 10 * np.log10(max(np.mean(weighted ** 2), 1e-18))
+    speaker = 1 / np.sqrt(1 + (PHONE_HZ / np.maximum(freqs, 1e-3)) ** 8)
+    return under * lift, under * lift * speaker
+
+
+def _powers(loops: list[np.ndarray]) -> tuple[np.ndarray, np.ndarray]:
+    """The power of every one of [loops] with every other, heard in full and on a phone.
+
+    With these, the loudness of any mix of the loops is a sum of a few numbers rather than another
+    pass over the audio: a mix at gains g has the power g . powers . g.
+    """
+    length = loops[0].shape[-1]
+    spectra = [np.fft.rfft(loop) for loop in loops]
+    heard = []
+    for weight in _hearings(length):
+        weighted = [spectrum * weight for spectrum in spectra]
+        heard.append(np.array([[np.sum(a.real * b.real + a.imag * b.imag) for b in weighted] for a in weighted])
+                     / length ** 2)
+    return heard[0], heard[1]
+
+
+def _level(powers: np.ndarray, gains: np.ndarray) -> float:
+    """The loudness of loops mixed at [gains], in decibels, from their [_powers]."""
+    return 10 * np.log10(max(float(gains @ powers @ gains), 1e-18))
+
+
+def carry(audio: np.ndarray, loss_db: float) -> np.ndarray:
+    """Gives a loop at [OUTPUT_RATE] built on low notes enough overtones for a phone to carry it.
+
+    A small speaker plays nothing of an 80 Hz note, but plays its overtones, and an ear given the
+    overtones hears the note under them. So the lows are driven into a soft clip, a little off
+    center for the even harmonics that make it warm rather than hollow, and what that grows over
+    [PHONE_HZ] is mixed back in: as little as brings what a phone loses of the loop down to
+    [loss_db]. A loop that loses less than that comes back as it was.
+    """
+    def through(sound, *bands):
+        radians = 2.0 * np.pi * np.fft.rfftfreq(sound.shape[-1])
+        _, response = signal.sosfreqz(np.vstack(bands), worN=radians)
+        return np.fft.irfft(np.fft.rfft(sound) * response, n=sound.shape[-1])
+
+    def band(order, hertz, kind):
+        return signal.butter(order, hertz, kind, fs=OUTPUT_RATE, output="sos")
+
+    lows = through(audio, band(2, 250, "lowpass"))
+    level = max(np.sqrt(np.mean(lows ** 2)), 1e-9)
+    driven = np.tanh(1.2 * lows / level + 0.35) * level
+    overtones = through(driven, band(4, PHONE_HZ, "highpass"), band(2, 1600, "lowpass"))
+    full, phone = _powers([audio, overtones])
+    for amount in np.arange(0, 10, 0.05):
+        gains = np.array([1.0, amount])
+        if _level(full, gains) - _level(phone, gains) <= loss_db:
+            break
+    return audio + amount * overtones
+
+
+def standing(layer: str, top: str) -> float:
+    """The level the game plays [layer] at while [top] is the highest layer up; see [STANDING]."""
+    level = 1.0
+    for arriving, moved in STANDING[layer]:
+        if LAYERS.index(arriving) <= LAYERS.index(top):
+            level = moved
+    return level
+
+
+def ladder(stems: dict[str, np.ndarray]) -> dict[str, float]:
+    """The gain each of [stems] needs for the music to climb by [RUNGS] as they come in one by one.
+
+    A stem's own loudness says little about what it adds: a hi-hat has the top octave to itself and
+    is heard at a level where a voice under the tune is lost, and an 808 is a large step on
+    headphones and none on a phone. So each is leveled by what the mix gains as it arrives, over
+    what is playing by then at the levels the game plays it, taking the mean of what is gained in
+    full and on a phone.
+
+    The scripts' own gains still set the balance inside a stem; between stems, this does. Gains are
+    rounded to a hundredth of a decibel, so that the last bit of a sum cannot change a stem's bytes.
+    """
+    full, phone = _powers(list(stems.values()))
+    gains = {LAYERS[0]: 1.0}
+
+    def climbed(top: str, gain: float) -> float:
+        up = np.array([
+            (gain if layer == top else gains[layer]) * standing(layer, top)
+            if LAYERS.index(layer) <= LAYERS.index(top) else 0.0 for layer in LAYERS
+        ])
+        return (_level(full, up) + _level(phone, up)) / 2
+
+    goal = climbed(LAYERS[0], 1.0)
+    for layer in LAYERS[1:]:
+        goal += RUNGS[layer]
+        low, high = -60.0, 60.0
+        while high - low > 1e-3:
+            middle = (low + high) / 2
+            if climbed(layer, 10 ** (middle / 20)) < goal:
+                low = middle
+            else:
+                high = middle
+        gains[layer] = 10 ** (round(high, 2) / 20)
+    return gains
 
 
 def write_stems(piece: Piece, stems: dict[str, Loop]):
     """Brings a piece's stems down to the output rate, levels them as a set, and writes them.
 
-    Leveled as a set, not one by one: the balance between the layers is part of the music, so all
-    of them are scaled by the one factor that brings the full mix up to the mixer's knee; see
-    [PAST_KNEE].
+    Leveled as a set, not one by one: each to its place on the ladder ([ladder]), and then all of
+    them by the one factor that brings the full mix, as the game plays it, up to the mixer's knee;
+    see [FULL_MIX_PAST_KNEE].
     """
     if tuple(stems) != LAYERS:
         raise ValueError(f"stems must be {LAYERS}, in order")
@@ -978,8 +1112,14 @@ def write_stems(piece: Piece, stems: dict[str, Loop]):
         layer: to_output_rate(tame(filter_loop(loop.audio, highpass(30))))
         for layer, loop in stems.items()
     }
-    full = sum(np.tile(audio, longest // 2 // audio.shape[1]) for audio in outputs.values())
-    scale = MIXER_KNEE / np.quantile(np.abs(full), 1 - PAST_KNEE)
+    for layer, loss_db in PHONE_LOSS.items():
+        outputs[layer] = carry(outputs[layer], loss_db)
+    whole = {layer: np.tile(audio, longest // 2 // audio.shape[1]) for layer, audio in outputs.items()}
+    gains = ladder(whole)
+    outputs = {layer: audio * gains[layer] for layer, audio in outputs.items()}
+    full = sum(audio * gains[layer] * standing(layer, LAYERS[-1]) for layer, audio in whole.items())
+    scale = MIXER_KNEE / np.quantile(np.abs(full), 1 - FULL_MIX_PAST_KNEE)
+    scale = 10 ** (round(20 * np.log10(scale), 2) / 20)
 
     MUSIC_DIR.mkdir(parents=True, exist_ok=True)
     print(f"{piece.name}: {piece.bpm} BPM, {piece.beats_per_bar} beats a bar, scaled by {scale:.3f}")
