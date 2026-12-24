@@ -65,9 +65,11 @@ import kotlin.random.Random
  *    once and never steered, on out of the frame. **The weave.** In from the right and across the
  *    frame round the bat's height, spitting fans as it goes.
  * 2. **The rain.** From its first wound it also crosses along the top of the frame, a drop of venom
- *    falling from it every so often, and spits wider fans.
- * 3. **Enraged.** From its second it rears and swoops quicker, is away for less time, swoops twice
- *    for every weave and rain, and throws a ring of venom where each swoop was aimed.
+ *    falling from it every so often, and spits wider fans. **The climb.** And it comes in low from
+ *    the right, along the bottom of the frame, gathers there, shivering, and climbs at where the
+ *    bat was: a swoop from underneath.
+ * 3. **Enraged.** From its second it rears and swoops quicker, is away for less time, weaves in
+ *    wider coils, and throws a ring of venom where each swoop and climb was aimed.
  *
  * It uses no engine movement: this places the head every tick and lays the wings and the body back
  * along the path the head has flown, by distance, as the Sand Wyrm's brain lays its plates. It only
@@ -282,6 +284,7 @@ class SkyViperBrain(
         }
         when (nextPass()) {
             Pass.SWOOP -> startDescent()
+            Pass.CLIMB -> startApproach()
             Pass.WEAVE -> startWeave()
             Pass.RAIN -> startRain()
         }
@@ -318,11 +321,27 @@ class SkyViperBrain(
         step(Act.DESCEND)
     }
 
+    /** In from the right along the bottom of the frame, to gather there and climb at the bat. */
+    private fun startApproach() {
+        val batX = batCenter()?.first ?: (frameWidth / 3f)
+        hoverX = (batX + CLIMB_LEAD).coerceIn(CLIMB_LEFTMOST, frameWidth - HOVER_EDGE)
+        hoverY = frameHeight - CLIMB_ABOVE_BOTTOM
+        headX = frameWidth + FRAME
+        headY = hoverY
+        resetPath(headX, headY, trailing = Trailing.RIGHT)
+        for (i in 0..3) {
+            curveX[i] = headX + (hoverX - headX) * i / 3f
+            curveY[i] = hoverY
+        }
+        step(Act.DESCEND)
+    }
+
     private fun descend() {
         val t = (actTime / DESCENT_SECONDS).coerceAtMost(1f)
         follow(eased(t))
         if (t < 1f) return
-        untilSpit = REAR_SPIT_SECONDS
+        // It does not spit from below: the climb alone is what to watch.
+        untilSpit = if (hoverY > frameHeight / 2f) 0f else REAR_SPIT_SECONDS
         step(Act.REAR)
     }
 
@@ -371,9 +390,10 @@ class SkyViperBrain(
     /** In from the right, to cross the frame round the bat's height. */
     private fun startWeave() {
         val batY = batCenter()?.second ?: (frameHeight / 2f)
+        val wider = weaveAmplitude() - WEAVE_AMPLITUDE
         laneY = (batY + (random.nextFloat() * 2f - 1f) * WEAVE_JITTER).coerceIn(
-            WEAVE_HIGHEST,
-            frameHeight - WEAVE_LOWEST
+            WEAVE_HIGHEST + wider,
+            frameHeight - WEAVE_LOWEST - wider
         )
         startX = frameWidth + FRAME
         headX = startX
@@ -386,7 +406,7 @@ class SkyViperBrain(
     private fun weave(deltaTime: Float) {
         val pace = if (phase >= 3) SKY_VIPER_ENRAGED_WEAVE_SPEED else SKY_VIPER_WEAVE_SPEED
         headX -= pace
-        headY = laneY + sin((startX - headX) / WEAVE_WAVELENGTH * TWO_PI) * WEAVE_AMPLITUDE
+        headY = laneY + sin((startX - headX) / WEAVE_WAVELENGTH * TWO_PI) * weaveAmplitude()
         if (headInFrame()) {
             untilSpit -= deltaTime
             if (untilSpit <= 0f) {
@@ -396,6 +416,10 @@ class SkyViperBrain(
         }
         if (headX < -FRAME / 2f) beginLeaving(-pace, 0f)
     }
+
+    /** How far up and down it weaves: wider enraged. */
+    private fun weaveAmplitude(): Float =
+        if (phase >= 3) ENRAGED_WEAVE_AMPLITUDE else WEAVE_AMPLITUDE
 
     /** In from the right, along the top of the frame. */
     private fun startRain() {
@@ -677,13 +701,15 @@ class SkyViperBrain(
         /** Out of sight between passes. */
         GONE,
 
-        /** In from above to hover ahead of the bat. */
+        /**
+         * In from above to hover ahead of the bat, or in along the bottom to gather for a climb.
+         */
         DESCEND,
 
         /** Hovering, rearing to swoop: the warning. */
         REAR,
 
-        /** Diving at where the bat was, and on out of the frame. */
+        /** Diving or climbing at where the bat was, and on out of the frame. */
         SWOOP,
 
         /** Across the frame from the right, round the bat's height, spitting. */
@@ -694,7 +720,7 @@ class SkyViperBrain(
     }
 
     /** A pass across the frame, from out of sight and back out of it. */
-    private enum class Pass { SWOOP, WEAVE, RAIN }
+    private enum class Pass { SWOOP, WEAVE, RAIN, CLIMB }
 
     /** Which way the body hangs back from a head starting a pass out of sight. */
     private enum class Trailing { UP, RIGHT }
@@ -767,6 +793,14 @@ class SkyViperBrain(
         private const val DESCENT_SWING_X = 60f
         private const val DESCENT_SWING_Y = 34f
 
+        /**
+         * Where it gathers for a climb: this far right of the bat, no further left than
+         * [CLIMB_LEFTMOST], and its middle this far off the bottom of the frame.
+         */
+        private const val CLIMB_LEAD = 190f
+        private const val CLIMB_LEFTMOST = 290f
+        private const val CLIMB_ABOVE_BOTTOM = 34f
+
         /** Its bob while it hovers, and the shiver it ends on: the warning. */
         private const val BOB_X = 7f
         private const val BOB_Y = 5f
@@ -796,6 +830,7 @@ class SkyViperBrain(
         private const val WEAVE_HIGHEST = 90f
         private const val WEAVE_LOWEST = 90f
         private const val WEAVE_AMPLITUDE = 64f
+        private const val ENRAGED_WEAVE_AMPLITUDE = 78f
         private const val WEAVE_WAVELENGTH = 300f
         private const val WEAVE_FIRST_SPIT_SECONDS = 0.5f
         private const val WEAVE_SPIT_SECONDS = 1.15f
@@ -856,8 +891,8 @@ class SkyViperBrain(
 
         /** Its passes, round and round, in each phase. */
         private val OPENING_CYCLE = listOf(Pass.SWOOP, Pass.WEAVE)
-        private val RAIN_CYCLE = listOf(Pass.SWOOP, Pass.WEAVE, Pass.RAIN)
-        private val ENRAGED_CYCLE = listOf(Pass.SWOOP, Pass.RAIN, Pass.SWOOP, Pass.WEAVE)
+        private val RAIN_CYCLE = listOf(Pass.SWOOP, Pass.CLIMB, Pass.WEAVE, Pass.RAIN)
+        private val ENRAGED_CYCLE = listOf(Pass.SWOOP, Pass.RAIN, Pass.CLIMB, Pass.WEAVE)
 
         /** What it spits in [phase]. */
         fun spitFor(phase: Int): Volley = if (phase >= 2) WIDE_FAN else FAN

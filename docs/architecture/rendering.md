@@ -157,6 +157,31 @@ the run and never changes it, so a stage plays the same with all of it left out.
 - All of it runs on the run's ticks, the victory's and the interlude's included
   (`GameScreen.settle`), so a pause holds a cloud of dust where it hangs.
 
+## Shots
+
+**Shots.** `shot.png` holds two shapes, so that which shots hurt can be told without telling colors
+apart: the bat's is a lance, slim and pointed, and everything hostile throws a fireball, round, in a
+near-black rim that stands it out from the desert's noon as well as from the cave. Both are drawn by
+`tools/generate_shot_sprite.py`. A shot lights the dark in its body's color (`SHOT_BODY_COLORS`),
+which `SpriteSheetTest` holds to the sheet.
+
+## The combo readout
+
+**The combo readout** (`ComboMeter`) is the multiplier, its rung's title and a pip per kill toward
+the next step, burning in a fire that comes off the letters themselves.
+
+- `ComboHeat` is the ladder: which multiplier has which title, colors, size and strength of fire.
+- `Graphics.textShape` gives the pixels a glyph is inked on, in the platform's own face.
+  `ComboMeter` hands them to `ComboFire` where it is about to draw them, and only when the layout
+  has changed.
+- `ComboFire` works out how far each of its cells is from the nearest ink and burns every cell in
+  reach, the edges licking in and out, so flames come off every side of a letter and through its
+  holes. Its strength, its reach and the sparks off it (`ComboSparks`) grow with the ladder and
+  flare on a step.
+- The letters are kept brighter than any flame (`BRIGHTEST_FLAME`): a fire as bright as they are
+  swallows them. The score and the wave are drawn over it.
+- Only the lit part of the grid is ticked and drawn. It ticks with the run, so a pause freezes it.
+
 ## The Caco Imp's fight
 
 **The Caco Imp's fight.** The cave's boss is fought in five phases at fifths of its health
@@ -165,8 +190,9 @@ player reaches it their shots, orbs and wake light the cave from end to end, so 
 rests on the dark: it is fought the same by day, as an endless round's boss.
 
 - `CacoImpBrain` runs it: it smoulders on station; then charges (`CacoImpBrain.Move`: rest, wind up,
-  rush, return); then spits embers; then by turns burns inside a fire shield and goes cold and
-  charges; and ends ablaze, charging, spitting and calling in strikers.
+  rush, return); then hops between the top of the cave and the bottom, spitting embers as it lands;
+  then by turns burns inside a fire shield, pressing forward, and goes cold and charges; and ends
+  ablaze, charging in pairs, the second wound up faster, spitting and calling in strikers.
 - The charge: a wind-up of `CACO_IMP_WINDUP_SECONDS` - rearing back, shuddering, washed white-hot
   (`TintComponent`), its light flaring and `SoundEffect.IMP_WINDUP` playing - then a rush along the
   line through where the bat was, aimed once, out of whichever edge it crosses, and back in from the

@@ -68,6 +68,38 @@ class ComposeGraphicsTest {
     }
 
     /**
+     * The combo's fire burns off these shapes, so they have to be the letters: inked on the pixels
+     * the drawn text is, hole and all, or the flames would stand beside the glyph they come from.
+     */
+    @Test
+    fun `a text shape is the pixels the text is drawn on`() {
+        for ((text, size) in GAME_TEXT) {
+            val graphics = graphics(320, 48)
+            val shape = graphics.textShape(text, size)
+            assertEquals(graphics.measureString(text, size), shape.width, "\"$text\" at ${size}px")
+            graphics.clear(EngineColors.BLACK)
+            graphics.drawString(text, PEN_X, 36, size, EngineColors.WHITE)
+            val frame = graphics.render(1f)
+            var inked = 0
+            var astray = 0
+            for (y in 0 until shape.height) {
+                for (x in 0 until shape.width) {
+                    val drawn = green(frame[PEN_X + x, 36 - shape.baseline + y])
+                    if (shape.inked(x, y)) inked++
+                    // A half-lit edge may round either way; ink on bare black, or none on white,
+                    // may not.
+                    if (if (shape.inked(x, y)) drawn < 64 else drawn > 192) astray++
+                }
+            }
+            assertTrue(inked > 0, "\"$text\" at ${size}px has no ink")
+            assertEquals(0, astray, "pixels of \"$text\" at ${size}px off the letters")
+        }
+        val o = graphics(64, 48).textShape("O", 32)
+        val middle = (0 until o.width).filter { o.inked(it, o.baseline - 11) }
+        assertTrue(middle.last() - middle.first() > middle.size, "the O is filled in: $middle")
+    }
+
+    /**
      * The shapes come out exactly as [Raster] works them out, and not as Skia's own ovals and lines
      * would have them. Drawn translucent over black, so that a pixel blended twice, or an edge pixel
      * only partly covered, would show up as a second shade of gray.

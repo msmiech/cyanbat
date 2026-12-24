@@ -98,13 +98,15 @@ const val POINTS_PER_HIT = 50
 const val HITS_PER_MULTIPLIER_STEP = 3
 
 /**
- * The combo readout; see ComboMeter and ComboHeat. Its title is drawn at the HUD's size, and its
- * count grows by [COMBO_COUNT_GROWTH] per doubling of the multiplier, up to [COMBO_COUNT_MAX_SIZE],
- * the most it can grow without crowding the wave readout above it.
+ * The combo readout; see ComboMeter and ComboHeat. Cold, it is a line at the HUD's size. Burning,
+ * its count grows by [COMBO_COUNT_GROWTH] per doubling of the multiplier, up to
+ * [COMBO_COUNT_MAX_SIZE], the most it can grow without crowding the wave readout above it, and its
+ * title is set small beside it at [COMBO_TITLE_SIZE].
  */
 const val COMBO_FONT_SIZE = 15
-const val COMBO_COUNT_GROWTH = 3f
-const val COMBO_COUNT_MAX_SIZE = 25
+const val COMBO_TITLE_SIZE = 12
+const val COMBO_COUNT_GROWTH = 3.4f
+const val COMBO_COUNT_MAX_SIZE = 32
 
 /**
  * How much the count swells when it steps up, and the title on a new rung, easing back over
@@ -115,19 +117,25 @@ const val COMBO_POP_GROWTH = 0.5f
 const val COMBO_TITLE_POP_GROWTH = 0.3f
 
 /**
- * The readout's fire, as the heat along the tops of the letters; flames stand about as many cells
- * tall as their heat, a cell being two pixels square. The first step gets the least, so it is
- * visibly alight; SUPERNOVA the most, reaching past the wave readout without covering the score.
+ * The readout's fire, as the heat of the letters it burns off; flames stand about as many cells
+ * tall as their heat, a cell being two pixels square. The first step gets the least, a lick of
+ * flame; SUPERNOVA the most, reaching up behind the wave readout and the score.
+ *
+ * How far the fire spreads from the letters on every side, in cells, grows the same way, from
+ * [COMBO_FLAME_MIN_REACH] to [COMBO_FLAME_MAX_REACH], and a flare adds [COMBO_FLARE_REACH].
  */
 const val COMBO_FLAME_MIN_HEAT = 4
-const val COMBO_FLAME_MAX_HEAT = 11
-const val COMBO_MIN_FLAME_STRENGTH = 0.2f
+const val COMBO_FLAME_MAX_HEAT = 26
+const val COMBO_MIN_FLAME_STRENGTH = 0.15f
+const val COMBO_FLAME_MIN_REACH = 1f
+const val COMBO_FLAME_MAX_REACH = 3f
+const val COMBO_FLARE_REACH = 1.6f
 
 /**
- * A step flares the fire by [COMBO_FLARE_HEAT], a kill by [COMBO_KILL_FLARE] of that, and either
- * dies back over [COMBO_FLARE_SECONDS].
+ * A step flares the fire by [COMBO_FLARE_HEAT] of its own heat, a kill by [COMBO_KILL_FLARE] of
+ * that, and either dies back over [COMBO_FLARE_SECONDS].
  */
-const val COMBO_FLARE_HEAT = 5f
+const val COMBO_FLARE_HEAT = 0.5f
 const val COMBO_KILL_FLARE = 0.4f
 const val COMBO_FLARE_SECONDS = 0.5f
 
@@ -436,6 +444,24 @@ const val MOTH_QUEEN_ENRAGED_SUMMON_SECONDS = 7f
 
 /** How much faster she flies her figure eight in the last phase. */
 const val MOTH_QUEEN_ENRAGED_TEMPO = 1.6f
+
+/**
+ * Her perches, in the second phase: how fast she glides from one to the next, and how long she
+ * hangs at each, long enough for a ring as she settles and a bolt after it.
+ */
+const val MOTH_QUEEN_PERCH_SPEED = 2.6f
+const val MOTH_QUEEN_PERCH_SECONDS = 1.8f
+
+/**
+ * Her sweep, in the last phase: how long she flies between two, how long she gathers for one,
+ * coming level with the bat and shaking the dust off her wings (the tell), and how fast she comes.
+ */
+const val MOTH_QUEEN_SWEEP_REST_SECONDS = 6.5f
+const val MOTH_QUEEN_SWEEP_TELL_SECONDS = 1.1f
+const val MOTH_QUEEN_SWEEP_SPEED = 6.2f
+
+/** The wash on her as she gathers for a sweep: the gold of her own dust. */
+const val MOTH_QUEEN_SWEEP_TINT = 0xFFFFE6A0.toInt()
 
 /**
  * What one of her bolts deals, as a share of her contact damage (about 67, since
@@ -772,11 +798,11 @@ const val MAX_CRITICAL_CHANCE = 0.5f
 
 // --- Shot colorways ----------------------------------------------------------------------------
 //
-// `shot.png` is one bolt, four frames of it, drawn fourteen times over: the player's cyan, then the
-// cave's three enemy palettes in the order the enemy sheet lays them out, then the jungle's
-// shooters, the Sand Wyrm's, one per ElitePalette, and the Naga's. A shot is the color of whatever
-// fired it, so whose fire is whose can be told by color. `impact.png`, the hit a shot leaves, comes
-// in the same colorways in the same order.
+// `shot.png` is four frames of a shot, fourteen times over: the player's lance in cyan, and then
+// the fireball everything hostile throws, in the cave's three enemy palettes in the order the enemy
+// sheet lays them out, then the jungle's shooters, the Sand Wyrm's, one per ElitePalette, and the
+// Naga's. A shot is the color of whatever fired it, so whose fire is whose can be told by color.
+// `impact.png`, the hit a shot leaves, comes in the same colorways in the same order.
 
 /** Width of one bolt frame, which positions a shot on its sheet. */
 const val SHOT_FRAME_WIDTH = 24
@@ -1127,6 +1153,22 @@ const val SAND_WYRM_TELL_SECONDS = 1.1f
 const val SAND_WYRM_BREACH_SPEED = 1.5f
 const val SAND_WYRM_ENRAGED_BREACH_SPEED = 1.9f
 
+/**
+ * Its second phase breaches in pairs: how long it is under before the second of a pair, nearly all
+ * of it the warning, and before the first of the next, longer than it hunts at to make up for it.
+ */
+const val SAND_WYRM_CHAINED_BURROW_SECONDS = 1.15f
+const val SAND_WYRM_AFTER_PAIR_BURROW_SECONDS = 2.7f
+
+/**
+ * Its last phase's other two ways up. An eruption comes straight up under the bat, so the sand
+ * boils for longer first; it drifts forward only this fast. A skim runs the width of the frame
+ * along the top of the sand at this speed, its back out of it.
+ */
+const val SAND_WYRM_ERUPTION_TELL_SECONDS = 1.5f
+const val SAND_WYRM_ERUPTION_SPEED = 0.4f
+const val SAND_WYRM_SKIM_SPEED = 4.2f
+
 /** The health fractions at which it calls up its brood and becomes enraged; see [WOUND_MARKS]. */
 const val SAND_WYRM_PHASE_2_AT = WOUNDED_AT
 const val SAND_WYRM_PHASE_3_AT = BATTERED_AT
@@ -1215,6 +1257,23 @@ const val CACO_IMP_CHARGE_SPEED = 6.5f
 const val CACO_IMP_CHARGE_REST_SECONDS = 3.5f
 const val CACO_IMP_COLD_CHARGE_REST_SECONDS = 1.2f
 const val CACO_IMP_ABLAZE_CHARGE_REST_SECONDS = 6f
+
+/**
+ * Ablaze it charges twice over: how soon after coming round it winds up again, and for how long,
+ * less than the first time since the player has just seen one.
+ */
+const val CACO_IMP_SECOND_CHARGE_REST_SECONDS = 0.5f
+const val CACO_IMP_SECOND_WINDUP_SECONDS = 0.95f
+
+/**
+ * Its hops, in the third phase, between a station high in the frame and one low: how fast it goes,
+ * and how long it stays, long enough for the embers it lands with and a fan after them.
+ */
+const val CACO_IMP_HOP_SPEED = 3.4f
+const val CACO_IMP_HOP_REST_SECONDS = 2.2f
+
+/** How far forward of its station it presses while it burns in its shield, in frame pixels. */
+const val CACO_IMP_PRESS = 60f
 
 /**
  * The wash on its sprite as it winds up and charges, a white-hot yellow, and as it goes cold in the
@@ -1395,6 +1454,17 @@ const val NAGA_RECOIL_SECONDS = 0.5f
  */
 const val NAGA_SWIM_SPEED = 2.3f
 const val NAGA_ENRAGED_SWIM_SPEED = 2.9f
+
+/**
+ * Its spray, from the third phase: it draws itself up as high as it goes for
+ * [NAGA_DRAW_UP_SECONDS], shivering (the tell), and sweeps its head down to the water over
+ * [NAGA_SPRAY_SECONDS], spitting [NAGA_SPRAY_BOLTS] bolts straight ahead as it goes: a slanting
+ * curtain, with [NAGA_SPRAY_GAP] left out of it for the bat to slip through.
+ */
+const val NAGA_DRAW_UP_SECONDS = 0.9f
+const val NAGA_SPRAY_SECONDS = 1.5f
+const val NAGA_SPRAY_BOLTS = 13
+const val NAGA_SPRAY_GAP = 5
 
 
 // --- The Sky Viper -----------------------------------------------------------------------------

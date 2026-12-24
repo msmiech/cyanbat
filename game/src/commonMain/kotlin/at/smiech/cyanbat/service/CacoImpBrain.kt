@@ -20,13 +20,18 @@ import at.smiech.cyanbat.util.CACO_IMP_COLD_TINT
 import at.smiech.cyanbat.util.CACO_IMP_EMBER_DAMAGE
 import at.smiech.cyanbat.util.CACO_IMP_FLARE_INTENSITY
 import at.smiech.cyanbat.util.CACO_IMP_FLICKER
+import at.smiech.cyanbat.util.CACO_IMP_HOP_REST_SECONDS
+import at.smiech.cyanbat.util.CACO_IMP_HOP_SPEED
 import at.smiech.cyanbat.util.CACO_IMP_LIGHT_COLOR
 import at.smiech.cyanbat.util.CACO_IMP_LIGHT_RADIUS
 import at.smiech.cyanbat.util.CACO_IMP_PHASE_2_AT
 import at.smiech.cyanbat.util.CACO_IMP_PHASE_3_AT
 import at.smiech.cyanbat.util.CACO_IMP_PHASE_4_AT
 import at.smiech.cyanbat.util.CACO_IMP_PHASE_5_AT
+import at.smiech.cyanbat.util.CACO_IMP_PRESS
 import at.smiech.cyanbat.util.CACO_IMP_RING_DAMAGE
+import at.smiech.cyanbat.util.CACO_IMP_SECOND_CHARGE_REST_SECONDS
+import at.smiech.cyanbat.util.CACO_IMP_SECOND_WINDUP_SECONDS
 import at.smiech.cyanbat.util.CACO_IMP_SHIELD_FRACTION
 import at.smiech.cyanbat.util.CACO_IMP_SMOULDER_INTENSITY
 import at.smiech.cyanbat.util.CACO_IMP_SUMMON_SECONDS
@@ -49,6 +54,7 @@ import at.smiech.engine.ecs.WeaponComponent
 import at.smiech.engine.ecs.World
 import at.smiech.engine.math.Rect
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -61,13 +67,15 @@ import kotlin.math.sin
  * 2. **The charge.** Between spells on station it winds up - rearing back, burning white-hot - and
  *    rushes along the line through where the bat was, out of the left edge, then slides back in
  *    from the right. See [Move].
- * 3. **Embers.** It stops charging and spits embers in fans at the player, which slow, hang and
- *    burst into rings where they hang unless they are shot down first.
- * 4. **Burning and cold.** By turns it burns inside a fire shield, firing rings, until the shield
- *    is shot down or burns out; then it goes cold - light out, sprite ashen, gun silent - and
- *    charges, with nothing between it and the bat's shots. See [burning].
+ * 3. **Embers.** It stops charging and hops between the top of the cave and the bottom. Wherever it
+ *    lands it spits embers in fans at the player, which slow, hang and burst into rings where they
+ *    hang unless they are shot down first.
+ * 4. **Burning and cold.** By turns it burns inside a fire shield, pressing forward and firing
+ *    rings, until the shield is shot down or burns out; then it goes cold - light out, sprite
+ *    ashen, gun silent - and charges, with nothing between it and the bat's shots. See [burning].
  * 5. **Ablaze.** It lights up for good, brighter and guttering like a fire, weaves faster, fires
- *    fans, rings and embers, charges now and then, and calls in two of its kind every few seconds.
+ *    fans, rings and embers, charges now and then, twice over, and calls in two of its kind every
+ *    few seconds.
  *
  * None of it rests on the dark. Every tell is drawn on its sprite ([TintComponent]) as well as in
  * its light, and the fire shield is a bubble like any other, so the fight reads the same by day on
@@ -115,6 +123,15 @@ class CacoImpBrain(
     /** How far its wind-up's shudder has it off its path, up or down, in frame pixels. */
     private var shudder = 0f
 
+    /** Whether the charge under way or coming up is the second of a pair; see [chargesTwice]. */
+    private var second = false
+
+    /**
+     * In the third phase, whether it is on its way to a station, and whether that is the low one.
+     */
+    private var hopping = false
+    private var low = false
+
     /** Seconds into the fourth phase's current stance, burning or cold. */
     private var stanceTime = 0f
 
@@ -136,7 +153,8 @@ class CacoImpBrain(
         clock += deltaTime
         if (phase == 4) stand(deltaTime, health)
         charge(deltaTime)
-        if (move != Move.STATION || (phase == 4 && !burning)) holdFire()
+        if (phase == 3 && move == Move.STATION) hop()
+        if (move != Move.STATION || hopping || (phase == 4 && !burning)) holdFire()
         shine()
         tint()
 
@@ -152,6 +170,8 @@ class CacoImpBrain(
     /** Plays the entrance of phase [next]: its gun, and what else the phase begins with. */
     private fun enter(next: Int, health: HealthComponent) {
         phase = next
+        hopping = false
+        second = false
         arm(gunFor(next))
         when (next) {
             4 -> burn(health)
@@ -170,6 +190,32 @@ class CacoImpBrain(
             moveTime = 0f
         }
         onPhaseChanged(next)
+    }
+
+    /**
+     * One tick of the third phase's hops: off to the other station once it has stayed long enough
+     * at this one, holding its fire on the way, and its embers thrown as it lands.
+     */
+    private fun hop() {
+        val rect = rectOf() ?: return
+        if (!hopping) {
+            if (moveTime < CACO_IMP_HOP_REST_SECONDS) return
+            low = rect.top < (frameHeight - rect.height) / 2f
+            glideTo(
+                stationX,
+                if (low) frameHeight - rect.height - HOP_EDGE else HOP_EDGE,
+                CACO_IMP_HOP_SPEED,
+            )
+            hopping = true
+            return
+        }
+        val target = world.getComponent(bossId, EnemyBehaviorComponent::class)?.initialY ?: return
+        if (abs(rect.top - target) > LANDED_WITHIN) return
+        hopping = false
+        moveTime = 0f
+        world.getComponent(bossId, GunComponent::class)?.next = 0
+        world.getComponent(bossId, WeaponComponent::class)
+            ?.let { it.timeSinceLastShot = it.interval }
     }
 
     /** Hands its weapon [gun], to fire from the top of its volleys. */
@@ -211,6 +257,8 @@ class CacoImpBrain(
         world.getComponent(bossId, ShieldComponent::class)
             ?.raise((health.maxHitPoints * CACO_IMP_SHIELD_FRACTION).roundToInt().coerceAtLeast(1))
         arm(BURNING_GUN)
+        // Pressing forward from its station, which it goes back to only by charging round.
+        if (move == Move.STATION) weave()
     }
 
     /**
@@ -249,7 +297,7 @@ class CacoImpBrain(
 
             Move.WINDUP -> {
                 shake(rect)
-                if (moveTime >= CACO_IMP_WINDUP_SECONDS) {
+                if (moveTime >= windupSeconds()) {
                     val (x, y) = chargeTarget(rectOf() ?: rect)
                     glideTo(x, y, CACO_IMP_CHARGE_SPEED)
                     step(Move.CHARGE)
@@ -274,7 +322,10 @@ class CacoImpBrain(
                 }
             }
 
-            Move.RETURN -> if (rect.left <= stationX + ARRIVED) step(Move.STATION)
+            Move.RETURN -> if (rect.left <= stationX + ARRIVED) {
+                second = chargesTwice() && !second
+                step(Move.STATION)
+            }
         }
     }
 
@@ -282,9 +333,22 @@ class CacoImpBrain(
     private fun restSeconds(): Float? = when (phase) {
         2 -> CACO_IMP_CHARGE_REST_SECONDS
         4 -> if (burning) null else CACO_IMP_COLD_CHARGE_REST_SECONDS
-        5 -> CACO_IMP_ABLAZE_CHARGE_REST_SECONDS
+        5 ->
+            if (second) {
+                CACO_IMP_SECOND_CHARGE_REST_SECONDS
+            } else {
+                CACO_IMP_ABLAZE_CHARGE_REST_SECONDS
+            }
+
         else -> null
     }
+
+    /** Whether it charges in pairs, as it does ablaze. */
+    private fun chargesTwice(): Boolean = phase >= 5
+
+    /** How long this wind-up lasts: less for the second of a pair. */
+    private fun windupSeconds(): Float =
+        if (second) CACO_IMP_SECOND_WINDUP_SECONDS else CACO_IMP_WINDUP_SECONDS
 
     /**
      * Where its rush ends, as its box's corner: on the line from its middle through the bat's, so
@@ -314,7 +378,7 @@ class CacoImpBrain(
      * sprite. Taken off again by the last tick of it, so the rush sets off from its own path.
      */
     private fun shake(rect: Rect) {
-        val t = (moveTime / CACO_IMP_WINDUP_SECONDS).coerceAtMost(1f)
+        val t = (moveTime / windupSeconds()).coerceAtMost(1f)
         val side = if ((moveTime / SHUDDER_SECONDS).toInt() % 2 == 0) 1f else -1f
         val next = if (t >= 1f) 0f else side * SHUDDER * (0.3f + 0.7f * t)
         val transform = world.getComponent(bossId, TransformComponent::class) ?: return
@@ -363,7 +427,7 @@ class CacoImpBrain(
             EnemyBehaviorComponent(
                 EnemyMovementType.BOSS,
                 initialY = laneFor(rect.top),
-                holdX = stationX,
+                holdX = if (burning) stationX - CACO_IMP_PRESS else stationX,
                 tempo = if (phase >= 5) CACO_IMP_BLAZE_TEMPO else 1f,
             ),
         )
@@ -394,7 +458,7 @@ class CacoImpBrain(
         light.intensity = when (move) {
             // Up quickly, then easing in, so the flare catches rather than fades up.
             Move.WINDUP -> {
-                val t = (moveTime / CACO_IMP_WINDUP_SECONDS).coerceAtMost(1f)
+                val t = (moveTime / windupSeconds()).coerceAtMost(1f)
                 resting + (CACO_IMP_FLARE_INTENSITY - resting) * (1f - (1f - t) * (1f - t))
             }
 
@@ -411,7 +475,7 @@ class CacoImpBrain(
         val tint = world.getComponent(bossId, TintComponent::class) ?: return
         tint.color = when {
             move == Move.WINDUP -> {
-                val t = (moveTime / CACO_IMP_WINDUP_SECONDS).coerceAtMost(1f)
+                val t = (moveTime / windupSeconds()).coerceAtMost(1f)
                 // A throb that quickens as the rush nears, over a wash that deepens.
                 val throb = 0.5f + 0.5f * sin(moveTime * (WINDUP_THROB + WINDUP_THROB * 2f * t))
                 withAlpha(CACO_IMP_WINDUP_TINT, WINDUP_TINT_ALPHA * t * (0.6f + 0.4f * throb))
@@ -497,6 +561,10 @@ class CacoImpBrain(
 
         /** The longest a rush can last, from the right edge to past the left with time to spare. */
         private const val LONGEST_CHARGE_SECONDS = 4f
+
+        /** How near the top and bottom of the frame it hops to, and how near counts as landed. */
+        private const val HOP_EDGE = 26f
+        private const val LANDED_WITHIN = 5f
 
         /** How far past the right edge it comes back in from, so it is never seen to appear. */
         private const val RETURN_MARGIN = 8f

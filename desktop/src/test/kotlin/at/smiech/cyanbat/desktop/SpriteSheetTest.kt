@@ -307,7 +307,7 @@ class SpriteSheetTest {
     }
 
     /**
-     * Fourteen colorways of one 24x12 bolt, four frames of it each: the player's, one per cave enemy
+     * Fourteen colorways of a 24x12 shot, four frames of it each: the player's, one per cave enemy
      * type, then the jungle's spitter, wisp and Moth Queen, the Sand Wyrm's, one per elite palette, and
      * the Naga's; see `EnemySpecies.shotVariant`, `SAND_WYRM_SHOT_VARIANT`, `ElitePalette`,
      * `NAGA_SHOT_VARIANT` and `SHOT_FRAME_COUNT`.
@@ -424,9 +424,10 @@ class SpriteSheetTest {
     }
 
     /**
-     * Each colorway is one ramp - a tail, a body, a tip, and the hot core and wisps worked out from
-     * them - and a hit is drawn from its shot's ramp and nothing else, so it comes out the color of
-     * what struck. Read per colorway, since fourteen ramps on one sheet are fourteen palettes.
+     * Each colorway is one ramp - a tail, a body, a tip, and the hot core, the wisps and a hostile
+     * shot's dark rim worked out from them - and a hit is drawn from its shot's ramp and nothing
+     * else, so it comes out the color of what struck. Read per colorway, since fourteen ramps on
+     * one sheet are fourteen palettes.
      */
     @Test
     fun `a shot and its hit are drawn in one ramp per colorway`() {
@@ -434,7 +435,7 @@ class SpriteSheetTest {
         val hits = javaClass.getResourceAsStream("/impact.png")!!.use { ImageIO.read(it) }
         for (variant in 0 until 14) {
             val ramp = opaqueColors(shots, variant * 24 * 4, 24 * 4)
-            assertTrue(ramp.size <= 5, "colorway $variant's bolt carries ${ramp.size} colors")
+            assertTrue(ramp.size <= 6, "colorway $variant's bolt carries ${ramp.size} colors")
             val hit = opaqueColors(hits, variant * 21 * 6, 21 * 6)
             assertTrue(
                 ramp.containsAll(hit),

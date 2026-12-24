@@ -3,6 +3,41 @@
 Part of the notes for coding agents; [AGENTS.md](../../AGENTS.md) has the rules that hold everywhere
 and the list of these files.
 
+## How enemies move
+
+**How enemies move.** Each `EnemySpecies` names an `EnemyMovementType`, and `EnemyBehaviorSystem`
+(`:engine`) flies it. No two species of a stage share one, so a kind can be told by how it comes.
+
+- Whatever comes at the bat warns first - it slows, backs off, shudders, masses or sinks - and then
+  commits to where the bat was at that moment. Nothing is steered once it has committed, so a player
+  who has seen the warning can always step aside.
+- Everything a pattern goes by is in its `EnemyBehaviorComponent` (`state`, `stateTime`, `aimX`,
+  `aimY`, `turns`), never in the system or anywhere else: the recorder's autopilot copies the
+  component and flies the copy ahead to see where the enemy will be.
+- Every timer runs on the enemy's own clock (`PaceComponent`), so a wounded one flies the same
+  shape, slower.
+- A swarm's members are told apart by their `phase` and `offsetY` alone. None looks at another.
+- A pattern that changes lanes keeps inside the frame (`EnemyBehaviorSystem.frameHeight`).
+
+`EnemyBehaviorSystemTest` holds every pattern to these. A change to a pattern changes the game's
+balance as much as a change to a number does: fly the stage on Hard before and after.
+
+**How bosses move.** Each phase of a boss is told from the last by how it flies, not only by its
+gun:
+
+- `MothQueenBrain`: a figure eight; then from perch to perch, holding her fire on the wing; then the
+  eight again, faster, and every few seconds a sweep across the frame, for which she comes level
+  with the bat, shaking and turning gold.
+- `CacoImpBrain`: see The Caco Imp's fight in [rendering.md](rendering.md).
+- `SandWyrmBrain` (`Breach`, picked by `breachFor`): single arcs; arcs in pairs; then by turns a
+  skim along the top of the sand, an eruption straight up under the bat, its sand boiling for longer
+  first, and an arc.
+- `NagaBrain`: in its third phase and its last it also sprays (`spraysOn`): it draws itself up,
+  shivering, and brings its head down spitting a curtain of bolts with one gap in it, never at the
+  edge.
+- `SkyViperBrain`: swoops and weaves; then rain and a climb, a swoop from below; then all of them
+  faster.
+
 ## Bosses with a body
 
 **Bosses with a body.** The Sand Wyrm is a head plus nine plates, each an entity, laid by

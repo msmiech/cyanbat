@@ -106,13 +106,13 @@
     <string name="hud_level">Level: %1$d</string>
 
     <string name="combo_cold">Combo:</string>
-    <string name="combo_hot">HEIß</string>
-    <string name="combo_blazing">LODERND</string>
-    <string name="combo_scorching">SENGEND</string>
-    <string name="combo_inferno">INFERNO</string>
-    <string name="combo_hellfire">HÖLLENFEUER</string>
-    <string name="combo_blue_flame">BLAUE FLAMME</string>
-    <string name="combo_white_hot">WEIßGLUT</string>
+    <string name="combo_spark">FUNKE</string>
+    <string name="combo_flame">FLAMME</string>
+    <string name="combo_blaze">BRAND</string>
+    <string name="combo_wildfire">LAUFFEUER</string>
+    <string name="combo_firestorm">FEUERSTURM</string>
+    <string name="combo_comet">KOMET</string>
+    <string name="combo_star">STERN</string>
     <string name="combo_supernova">SUPERNOVA</string>
 
     <string name="banner_wave">WELLE %1$d</string>

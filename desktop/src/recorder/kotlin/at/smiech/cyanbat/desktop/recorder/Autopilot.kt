@@ -1,5 +1,6 @@
 package at.smiech.cyanbat.desktop.recorder
 
+import at.smiech.cyanbat.ecs.BossPartComponent
 import at.smiech.cyanbat.progress.PowerUp
 import at.smiech.cyanbat.util.SHOT_SPEED
 import at.smiech.cyanbat.util.TICK_INITIAL
@@ -14,11 +15,15 @@ import at.smiech.engine.ecs.MovementSystem
 import at.smiech.engine.ecs.PaceComponent
 import at.smiech.engine.ecs.PlayerControlComponent
 import at.smiech.engine.ecs.PlayerInputSystem
+import at.smiech.engine.ecs.ShieldComponent
 import at.smiech.engine.ecs.TransformComponent
 import at.smiech.engine.ecs.VelocityComponent
+import at.smiech.engine.ecs.WeaponComponent
+import at.smiech.engine.ecs.WeaponSystem
 import at.smiech.engine.ecs.World
 import at.smiech.engine.impl.ControlHandler
 import at.smiech.engine.math.Rect
+import at.smiech.engine.math.Vector2
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.cos
@@ -39,6 +44,8 @@ import kotlin.math.sin
  *
  * It sees the world and nothing else: the run is not changed for it, it can be hit, and it can die.
  * What it cannot see coming is anything not yet on screen, and shots not yet fired.
+ *
+ * It remembers where a boss's head has flown ([HeadTrail]), since a boss's body follows its head.
  */
 class Autopilot(
     private val controls: ControlHandler,
@@ -48,6 +55,9 @@ class Autopilot(
     /** Where the bat was last sent, which the plan prefers to keep to; NaN when nowhere. */
     private var targetX = Float.NaN
     private var targetY = Float.NaN
+
+    /** Where the head of the boss in the world has been. */
+    private val trail = HeadTrail()
 
     /** Sets the stick for the next tick. */
     fun fly(world: World, batId: EntityId) {
@@ -60,7 +70,8 @@ class Autopilot(
         val tolerance = world.getComponent(batId, CollisionComponent::class)?.tolerance ?: 0f
         val cooldown = world.getComponent(batId, PlayerControlComponent::class)?.hitCooldown ?: 0f
 
-        val forecast = Forecast.of(world, bat)
+        trail.follow(world)
+        val forecast = Forecast.of(world, bat, trail)
         val plan = Plan(
             forecast = forecast,
             startX = bat.centerX,
@@ -164,6 +175,66 @@ class Autopilot(
     }
 
     /**
+     * The way a boss's head has flown lately, which its body follows it along: the body of a boss
+     * with one is laid by its brain and not by anything the forecast runs, and its parts'
+     * velocities alone would send each off along a tangent.
+     */
+    private class HeadTrail {
+        private var head: EntityId? = null
+        private val points = ArrayDeque<Vector2>()
+
+        /** The oldest point first, the head's own place last. */
+        val path: List<Vector2> get() = points
+
+        /** Notes where the head is now, starting over for another boss or one that has jumped. */
+        fun follow(world: World) {
+            // The part with the health is the head.
+            val now = world.query(BossPartComponent::class, HealthComponent::class).firstOrNull()
+            if (now != head) points.clear()
+            head = now
+            val rect =
+                now?.let { world.getComponent(it, TransformComponent::class)?.rect } ?: return
+            val at = Vector2(rect.centerX, rect.centerY)
+            val last = points.lastOrNull()
+            if (last != null) {
+                val step = hypot(at.x - last.x, at.y - last.y)
+                if (step > JUMP) points.clear()
+                if (step < 0.5f) return
+            }
+            points.addLast(at)
+            if (points.size > TRAIL_POINTS) points.removeFirst()
+        }
+
+        /**
+         * Which point of the path a part at ([x], [y]) is on, or -1 for one that is not following
+         * it, as the Naga's do not while it rears.
+         */
+        fun indexOf(x: Float, y: Float): Int {
+            var nearest = -1
+            var best = ON_TRAIL
+            for ((index, point) in points.withIndex()) {
+                val distance = hypot(point.x - x, point.y - y)
+                if (distance < best) {
+                    best = distance
+                    nearest = index
+                }
+            }
+            return nearest
+        }
+
+        private companion object {
+            /** Further than anything flies in a tick, or in the few a slow pilot skips. */
+            const val JUMP = 200f
+
+            /** How near the path a part has to be to be on it. */
+            const val ON_TRAIL = 9f
+
+            /** Enough for the longest body at its slowest. */
+            const val TRAIL_POINTS = 400
+        }
+    }
+
+    /**
      * Where everything that can hurt the bat will be on each of the next [HORIZON] ticks, as the
      * collision boxes the game tests, already shrunk by their tolerance.
      */
@@ -193,11 +264,16 @@ class Autopilot(
              * sets on one tick is the one it moves by on the next. The bat is left where it is, as a
              * target for the patterns that aim at it; the ones that commit to a line re-aim as the
              * plan is remade every tick.
+             *
+             * A boss's parts are moved along the way its head has flown ([trail]) and then the way
+             * the forecast has it fly on, at the speed they are going.
              */
-            fun of(world: World, bat: Rect): Forecast {
+            fun of(world: World, bat: Rect, trail: HeadTrail): Forecast {
                 val scratch = World()
                 scratch.addSystem(MovementSystem())
                 scratch.addSystem(EnemyBehaviorSystem())
+                // Only its clock: some patterns go by when their weapon is about to fire.
+                scratch.addSystem(WeaponSystem {})
                 val standIn = scratch.createEntity()
                 scratch.addComponent(standIn, TransformComponent(bat))
                 scratch.addComponent(standIn, PlayerControlComponent())
@@ -207,6 +283,10 @@ class Autopilot(
                 val enemies = ArrayList<Boolean>()
                 val tolerances = ArrayList<Float>()
                 val bosses = ArrayList<Boolean>()
+                // The boss's head among the copies, and each thing's place on the way it has flown.
+                var head = -1
+                val onTrail = ArrayList<Int>()
+                val pace = ArrayList<Float>()
                 for (id in world.query(TransformComponent::class, CollisionComponent::class)) {
                     val collision = world.getComponent(id, CollisionComponent::class) ?: continue
                     if (collision.group !in HOSTILE) continue
@@ -226,15 +306,32 @@ class Autopilot(
                     // it is not going to be.
                     world.getComponent(id, PaceComponent::class)
                         ?.let { scratch.addComponent(copy, it.copy()) }
+                    // What a pattern reads of its enemy besides: a broken shell sends a scarab
+                    // back.
+                    world.getComponent(id, ShieldComponent::class)
+                        ?.let { scratch.addComponent(copy, it.copy()) }
+                    world.getComponent(id, WeaponComponent::class)
+                        ?.let { scratch.addComponent(copy, it.copy()) }
                     copies += copy
                     enemies += enemy
                     tolerances += collision.tolerance
                     // Only a boss is never culled for leaving the frame.
                     val lifetime = world.getComponent(id, LifetimeComponent::class)
                     bosses += enemy && lifetime?.removeIfOutOfBounds == false
+                    val part = world.getComponent(id, BossPartComponent::class)
+                    val rect = world.getComponent(id, TransformComponent::class)!!.rect
+                    val isHead = part != null && world.hasComponent(id, HealthComponent::class)
+                    onTrail +=
+                        if (part == null || isHead) -1 else trail.indexOf(rect.centerX, rect.centerY)
+                    pace += world.getComponent(id, VelocityComponent::class)?.velocity
+                        ?.let { hypot(it.x, it.y) } ?: 0f
+                    if (isHead) head = copies.lastIndex
                 }
 
                 val count = copies.size
+                // The trail, with the head's own forecast flight added to its end tick by tick.
+                val way = ArrayList(trail.path)
+                val along = FloatArray(count)
                 val boxes = FloatArray((HORIZON + 1) * count * 4)
                 val sweep = FloatArray(count * 4)
                 for (k in 0 until count) {
@@ -244,9 +341,33 @@ class Autopilot(
                     sweep[k * 4 + 3] = -Float.MAX_VALUE
                 }
                 for (tick in 0..HORIZON) {
-                    if (tick > 0) scratch.update(TICK, null)
+                    if (tick > 0) {
+                        scratch.update(TICK, null)
+                        if (head >= 0) {
+                            val rect =
+                                scratch.getComponent(copies[head], TransformComponent::class)!!.rect
+                            way += Vector2(rect.centerX, rect.centerY)
+                        }
+                    }
                     for (k in 0 until count) {
-                        val rect = scratch.getComponent(copies[k], TransformComponent::class)!!.rect
+                        val transform = scratch.getComponent(copies[k], TransformComponent::class)!!
+                        if (tick > 0 && onTrail[k] >= 0 && way.size > 1) {
+                            // On along the way by its speed, from point to point.
+                            along[k] += pace[k]
+                            while (onTrail[k] < way.lastIndex) {
+                                val a = way[onTrail[k]]
+                                val b = way[onTrail[k] + 1]
+                                val step = hypot(b.x - a.x, b.y - a.y)
+                                if (step > along[k]) break
+                                along[k] -= step
+                                onTrail[k]++
+                            }
+                            val at = way[onTrail[k]]
+                            val w = transform.rect.width
+                            val h = transform.rect.height
+                            transform.rect = Rect.fromLTWH(at.x - w / 2f, at.y - h / 2f, w, h)
+                        }
+                        val rect = transform.rect
                         val tolerance = tolerances[k]
                         val base = (tick * count + k) * 4
                         boxes[base] = rect.left + tolerance
@@ -477,11 +598,10 @@ class Autopilot(
 
         /**
          * The score, wave and combo readouts down the top left of the frame. The combo is the lowest
-         * of them, and the widest once it burns, but in Arial it keeps within 115 pixels of the edge
-         * as long as its count has two digits.
+         * of them, and the widest once it burns: about 140 pixels at the ladder's longest titles.
          */
-        const val HUD_RIGHT = 115f
-        const val HUD_BOTTOM = 72f
+        const val HUD_RIGHT = 140f
+        const val HUD_BOTTOM = 78f
 
         /*
          * How the plan trades all of that off. A hit outweighs everything, and keeping clear comes
