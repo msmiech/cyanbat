@@ -117,8 +117,9 @@ class DesertStageTest {
         assertTrue(EnemySpecies.HAWK.facesHeading)
         assertTrue(EnemySpecies.WYRMLING.facesHeading)
         assertTrue(EnemySpecies.entries.filter { it.facesHeading }.all {
-            it.movement == EnemyMovementType.LOOP || it.movement == EnemyMovementType.LEAP ||
-                    it.movement == EnemyMovementType.SINE
+            it.movement == EnemyMovementType.LOOP || it.movement == EnemyMovementType.PORPOISE ||
+                    it.movement == EnemyMovementType.STALK ||
+                    it.movement == EnemyMovementType.SERPENTINE
         })
     }
 }

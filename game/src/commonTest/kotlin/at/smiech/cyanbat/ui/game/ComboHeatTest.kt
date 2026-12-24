@@ -1,15 +1,15 @@
 package at.smiech.cyanbat.ui.game
 
 import at.smiech.cyanbat.resources.Res
-import at.smiech.cyanbat.resources.combo_blazing
-import at.smiech.cyanbat.resources.combo_blue_flame
+import at.smiech.cyanbat.resources.combo_blaze
 import at.smiech.cyanbat.resources.combo_cold
-import at.smiech.cyanbat.resources.combo_hellfire
-import at.smiech.cyanbat.resources.combo_hot
-import at.smiech.cyanbat.resources.combo_inferno
-import at.smiech.cyanbat.resources.combo_scorching
+import at.smiech.cyanbat.resources.combo_comet
+import at.smiech.cyanbat.resources.combo_firestorm
+import at.smiech.cyanbat.resources.combo_flame
+import at.smiech.cyanbat.resources.combo_spark
+import at.smiech.cyanbat.resources.combo_star
 import at.smiech.cyanbat.resources.combo_supernova
-import at.smiech.cyanbat.resources.combo_white_hot
+import at.smiech.cyanbat.resources.combo_wildfire
 import at.smiech.cyanbat.util.COMBO_COUNT_MAX_SIZE
 import at.smiech.cyanbat.util.COMBO_FONT_SIZE
 import at.smiech.engine.EngineColors
@@ -34,7 +34,7 @@ class ComboHeatTest {
     @Test
     fun `the first step sets it alight`() {
         assertTrue(ComboHeat.burning(2))
-        assertEquals(Res.string.combo_hot, ComboHeat.title(2))
+        assertEquals(Res.string.combo_spark, ComboHeat.title(2))
         assertTrue(ComboHeat.flameStrength(2) > 0f)
     }
 
@@ -44,13 +44,13 @@ class ComboHeatTest {
         assertEquals(
             listOf(
                 Res.string.combo_cold,
-                Res.string.combo_hot,
-                Res.string.combo_blazing,
-                Res.string.combo_scorching,
-                Res.string.combo_inferno,
-                Res.string.combo_hellfire,
-                Res.string.combo_blue_flame,
-                Res.string.combo_white_hot,
+                Res.string.combo_spark,
+                Res.string.combo_flame,
+                Res.string.combo_blaze,
+                Res.string.combo_wildfire,
+                Res.string.combo_firestorm,
+                Res.string.combo_comet,
+                Res.string.combo_star,
                 Res.string.combo_supernova,
             ),
             titles,

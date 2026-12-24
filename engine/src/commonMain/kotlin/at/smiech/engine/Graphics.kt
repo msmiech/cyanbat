@@ -312,6 +312,16 @@ interface Graphics {
     fun measureString(s: String, fontSize: Int): Int
 
     /**
+     * Which frame pixels [drawString] would ink [s] on at [fontSize], for drawing round the letters
+     * in the face the platform has. Worked out from the glyphs, so ask when the text changes rather
+     * than every frame.
+     *
+     * The default, for test doubles, is a block as tall as capitals are.
+     */
+    fun textShape(s: String, fontSize: Int): TextShape =
+        TextShape.block(measureString(s, fontSize), fontSize * 7 / 10)
+
+    /**
      * The frame drawn so far, as a picture of its own that outlives the next frame's [clear], to be
      * kept: a moment of the run worth looking back on. Called at the end of a present, it is the
      * frame the player is about to see, drawn at the frame's own size.

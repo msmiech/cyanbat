@@ -11,6 +11,7 @@ import at.smiech.cyanbat.service.NagaBrain.Companion.SWIM_SPIT_SECONDS
 import at.smiech.cyanbat.service.NagaBrain.Companion.SWIM_WAVELENGTH
 import at.smiech.cyanbat.service.NagaBrain.Companion.SWIM_Y
 import at.smiech.cyanbat.util.NAGA_COIL_SECONDS
+import at.smiech.cyanbat.util.NAGA_DRAW_UP_SECONDS
 import at.smiech.cyanbat.util.NAGA_ENRAGED_COIL_SECONDS
 import at.smiech.cyanbat.util.NAGA_ENRAGED_SPIT_SECONDS
 import at.smiech.cyanbat.util.NAGA_ENRAGED_SUBMERGED_SECONDS
@@ -31,6 +32,9 @@ import at.smiech.cyanbat.util.NAGA_SPACING_LEAST
 import at.smiech.cyanbat.util.NAGA_SPACING_MOST
 import at.smiech.cyanbat.util.NAGA_SPIT_DAMAGE
 import at.smiech.cyanbat.util.NAGA_SPIT_SECONDS
+import at.smiech.cyanbat.util.NAGA_SPRAY_BOLTS
+import at.smiech.cyanbat.util.NAGA_SPRAY_GAP
+import at.smiech.cyanbat.util.NAGA_SPRAY_SECONDS
 import at.smiech.cyanbat.util.NAGA_STRIKE_REACH
 import at.smiech.cyanbat.util.NAGA_STRIKE_SPEED
 import at.smiech.cyanbat.util.NAGA_SUBMERGED_SECONDS
@@ -65,12 +69,14 @@ import kotlin.random.Random
  *    three at the bat, and goes back under. Its first rise is a warning, well ahead of the bat.
  * 2. **The strike.** From four fifths it also strikes: it draws its head back as a warning, lunges
  *    at where the bat was as far as its body reaches, draws back, and throws a ring of spit.
- * 3. **The brood.** From three fifths it calls up its kraits every time it rises.
+ * 3. **The brood.** From three fifths it calls up its kraits every time it rises, and every other
+ *    rise it sprays instead of striking: it draws itself up as high as it goes, shivering, and
+ *    sweeps its head down to the water, spitting a slanting curtain of bolts with one gap in it.
  * 4. **The tide.** From two fifths its hood raises a shield, it strikes twice a
  *    rise, and between rises it swims across the frame low over the water, its body
  *    following in humps, spitting as it goes.
  * 5. **Enraged.** From one fifth the shield rises again; it stays under for less time, strikes
- *    three times a rise, spits and swims faster, and calls up piranhas with its brood.
+ *    twice a rise and then sprays, spits and swims faster, and calls up piranhas with its brood.
  *
  * It uses no engine movement: this places the head every tick and lays the body from it, as the
  * Sand Wyrm's brain lays its plates. Reared, the body runs from where it left the water to the head
@@ -135,6 +141,9 @@ class NagaBrain(
     /** How many times it has surfaced, so the first can be the warning. */
     private var rises = 0
 
+    /** How many times it has reared up in this phase, which its sprays go by; see [spraysOn]. */
+    private var risesThisPhase = 0
+
     /** Whether it swims across rather than rearing next time it surfaces. */
     private var nextIsSwim = false
 
@@ -148,6 +157,13 @@ class NagaBrain(
     private var fromY = 0f
     private var toX = 0f
     private var toY = 0f
+
+    /** Whether it has a spray still to make this rise. */
+    private var sprayLeft = false
+
+    /** The first bolt of the gap in its spray, and how many places in it have come round. */
+    private var gapFrom = 0
+    private var sprayed = 0
 
     /** Strikes left this rise, and how far the current strike has lunged. */
     private var strikesLeft = 0
@@ -200,6 +216,8 @@ class NagaBrain(
             Act.COIL -> coil()
             Act.STRIKE -> strike()
             Act.RECOIL -> recoil()
+            Act.DRAW_UP -> drawUp()
+            Act.SPRAY -> spray()
             Act.SINKING -> sink()
             Act.SWIM -> swim(deltaTime)
         }
@@ -244,7 +262,9 @@ class NagaBrain(
         headY = fromY
         step(Act.RISING)
         factory.createSplash(baseX, frameHeight.toFloat(), sheet, scale = RISE_SPLASH_SCALE)
-        strikesLeft = strikesFor(phase)
+        sprayLeft = spraysOn(phase, risesThisPhase)
+        strikesLeft = if (phase == 3 && sprayLeft) 0 else strikesFor(phase)
+        risesThisPhase++
         rearFor = if (phase == 1) NAGA_REAR_SECONDS else FIRST_STRIKE_AFTER_SECONDS
         untilSpit = FIRST_SPIT_SECONDS
         if (phase >= 3) onSummon(if (phase >= 5) 3 else 2, phase >= 5 && rises % 2 == 0)
@@ -274,6 +294,10 @@ class NagaBrain(
             val back = COIL_BACK
             moveFrom(headX, headY, headX + back, headY - back * 0.4f)
             step(Act.COIL)
+        } else if (sprayLeft && bat != null && bat.first < headX - STRIKE_LEAST_LEAD) {
+            sprayLeft = false
+            moveFrom(headX, headY, headX, SPRAY_HIGHEST)
+            step(Act.DRAW_UP)
         } else {
             moveFrom(headX, headY, headX, frameHeight + BURIED)
             step(Act.SINKING)
@@ -326,9 +350,37 @@ class NagaBrain(
         headX = fromX + (toX - fromX) * t
         headY = fromY + (toY - fromY) * t
         if (actTime < NAGA_RECOIL_SECONDS) return
-        rearFor = if (strikesLeft > 0) BETWEEN_STRIKES_SECONDS else LAST_REAR_SECONDS
+        rearFor = if (strikesLeft > 0 || sprayLeft) BETWEEN_STRIKES_SECONDS else LAST_REAR_SECONDS
         untilSpit = untilSpit.coerceAtLeast(SPIT_AFTER_STRIKE_SECONDS)
         step(Act.REARED)
+    }
+
+    /** A tick of drawing itself up before a spray, shivering harder as it nears the top. */
+    private fun drawUp() {
+        val t = eased(actTime / NAGA_DRAW_UP_SECONDS)
+        headX = fromX + sin(clock * SHIVER_RATE) * SHIVER * t
+        headY = fromY + (toY - fromY) * t
+        if (actTime < NAGA_DRAW_UP_SECONDS) return
+        // Never the first bolts or the last, so the way through is always inside the frame.
+        gapFrom = GAP_FROM_EDGE +
+                random.nextInt(NAGA_SPRAY_BOLTS - NAGA_SPRAY_GAP - 2 * GAP_FROM_EDGE + 1)
+        sprayed = 0
+        moveFrom(fromX, headY, fromX, SPRAY_LOWEST)
+        step(Act.SPRAY)
+    }
+
+    /** A tick of the spray: down at a steady pace, a bolt at every place but the gap's. */
+    private fun spray() {
+        val t = (actTime / NAGA_SPRAY_SECONDS).coerceAtMost(1f)
+        headX = fromX
+        headY = fromY + (toY - fromY) * t
+        if (sprayed < NAGA_SPRAY_BOLTS && t >= sprayed / (NAGA_SPRAY_BOLTS - 1f)) {
+            if (sprayed !in gapFrom until gapFrom + NAGA_SPRAY_GAP) fire(SPRAY_BOLT)
+            sprayed++
+        }
+        if (t < 1f) return
+        moveFrom(headX, headY, headX, frameHeight + BURIED)
+        step(Act.SINKING)
     }
 
     /** A tick of sinking back under the water. */
@@ -389,6 +441,7 @@ class NagaBrain(
     /** Plays the entrance of phase [next]: from phase 4, a fresh shield. */
     private fun enter(next: Int, health: HealthComponent) {
         phase = next
+        risesThisPhase = 0
         if (next >= 4) {
             world.getComponent(headId, ShieldComponent::class)
                 ?.raise((health.maxHitPoints * NAGA_SHIELD_FRACTION).roundToInt().coerceAtLeast(1))
@@ -634,8 +687,12 @@ class NagaBrain(
     private fun fireQueued(deltaTime: Float) {
         untilVolley -= deltaTime
         if (untilVolley > 0f || queued.isEmpty()) return
-        val volley = queued.removeFirst()
         untilVolley = VOLLEY_GAP_SECONDS
+        fire(queued.removeFirst())
+    }
+
+    /** Fires [volley] on the next tick. */
+    private fun fire(volley: Volley) {
         world.getComponent(headId, GunComponent::class)?.apply {
             volleys = listOf(volley)
             next = 0
@@ -697,6 +754,12 @@ class NagaBrain(
 
         /** Drawing its head back to its station after a strike. */
         RECOIL,
+
+        /** Drawing itself up before a spray: the warning. */
+        DRAW_UP,
+
+        /** Sweeping its head down to the water, spitting a curtain with a gap in it. */
+        SPRAY,
 
         /** Going back down into the water. */
         SINKING,
@@ -773,6 +836,13 @@ class NagaBrain(
         private const val STRIKE_LEAST_LEAD = 40f
         private const val STRIKE_HIGHEST = 24f
 
+        /** Where a spray starts and ends, as the height of its head's middle. */
+        private const val SPRAY_HIGHEST = 44f
+        private const val SPRAY_LOWEST = 296f
+
+        /** How many bolts of a spray there always are above its gap, and below it. */
+        private const val GAP_FROM_EDGE = 1
+
         /** How far ahead a strike aims when there is no bat to aim at. */
         private const val STRIKE_REACH_FALLBACK = 160f
 
@@ -847,6 +917,10 @@ class NagaBrain(
         private val DENSE_RING =
             Volley(ShotPattern.RADIAL, count = 14, speed = 2.2f, damageFactor = NAGA_RING_DAMAGE)
 
+        /** One bolt of its spray's curtain, dead ahead. */
+        private val SPRAY_BOLT =
+            Volley(ShotPattern.STRAIGHT, speed = 2.6f, damageFactor = NAGA_RING_DAMAGE)
+
         /** The gun it is built with, which the brain loads with one chosen volley at a time. */
         val GUN = EnemyGun(TRIGGERED_INTERVAL, listOf(FAN))
 
@@ -858,11 +932,17 @@ class NagaBrain(
 
         /** How many times it strikes each time it rises. */
         fun strikesFor(phase: Int): Int = when {
-            phase >= 5 -> 3
             phase >= 4 -> 2
             phase >= 2 -> 1
             else -> 0
         }
+
+        /**
+         * Whether it sprays on this rise, having reared [rises] times in [phase]: on every other
+         * rise of the third phase, from the first, and on every rise of the last.
+         */
+        fun spraysOn(phase: Int, rises: Int): Boolean =
+            phase >= 5 || (phase == 3 && rises % 2 == 0)
 
         /** The phase its health puts it in. */
         fun phaseFor(healthFraction: Float): Int = when {

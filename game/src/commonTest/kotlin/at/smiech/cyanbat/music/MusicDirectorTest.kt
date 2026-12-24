@@ -90,9 +90,9 @@ class MusicDirectorTest {
     fun `the melody is earned`() {
         val director = director()
         director.fly(waveIndex = 2, combo = 5)
-        assertEquals(0f, music.level(MusicLayer.LEAD), "BLAZING in the third wave is not enough")
+        assertEquals(0f, music.level(MusicLayer.LEAD), "FLAME in the third wave is not enough")
         director.fly(waveIndex = 2, combo = 6)
-        assertEquals(1f, music.level(MusicLayer.LEAD), "SCORCHING is")
+        assertEquals(1f, music.level(MusicLayer.LEAD), "BLAZE is")
     }
 
     @Test
@@ -112,11 +112,11 @@ class MusicDirectorTest {
     fun `the combo is heard a rung of its fire at a time`() {
         fun at(combo: Int) =
             MusicDirector.intensity(0, bossWave = 5, comboMultiplier = combo, difficulty = 1f)
-        assertEquals(at(2), at(3), "x3 is still HOT")
-        assertTrue(at(4) > at(3), "x4 is BLAZING")
-        assertEquals(at(4), at(5), "x5 is still BLAZING")
-        assertTrue(at(6) > at(5), "x6 is SCORCHING")
-        assertTrue(at(9) > at(8), "x9 is INFERNO")
+        assertEquals(at(2), at(3), "x3 is still SPARK")
+        assertTrue(at(4) > at(3), "x4 is FLAME")
+        assertEquals(at(4), at(5), "x5 is still FLAME")
+        assertTrue(at(6) > at(5), "x6 is BLAZE")
+        assertTrue(at(9) > at(8), "x9 is WILDFIRE")
     }
 
     @Test
@@ -128,11 +128,11 @@ class MusicDirectorTest {
     @Test
     fun `the heavy layer is kept for the boss`() {
         director(difficulty = 1.7f).fly(waveIndex = 4, combo = 34)
-        assertEquals(0f, music.level(MusicLayer.FURY), "WHITE HOT is not enough")
+        assertEquals(0f, music.level(MusicLayer.FURY), "STAR is not enough")
         assertEquals(1f, music.level(MusicLayer.LEAD))
     }
 
-    /** The one rung past INFERNO the music still answers, since the multiplier has no ceiling. */
+    /** The one rung past WILDFIRE the music still answers, since the multiplier has no ceiling. */
     @Test
     fun `a streak gone supernova calls the heavy layer in on a downbeat`() {
         val director = director()
@@ -257,7 +257,9 @@ class MusicDirectorTest {
         }
     }
 
-    /** Every title the HUD's fire climbs through, HOT to SUPERNOVA, is a step up for the music. */
+    /**
+     * Every title the HUD's fire climbs through, SPARK to SUPERNOVA, is a step up for the music.
+     */
     @Test
     fun `every rung of the fire is a step up to SUPERNOVA and no further`() {
         fun at(combo: Int) =
@@ -271,12 +273,12 @@ class MusicDirectorTest {
     }
 
     @Test
-    fun `the first wave's melody waits for HELLFIRE`() {
+    fun `the first wave's melody waits for FIRESTORM`() {
         val director = director()
         director.fly(waveIndex = 0, combo = 12)
-        assertEquals(0f, music.level(MusicLayer.LEAD), "INFERNO is not enough")
+        assertEquals(0f, music.level(MusicLayer.LEAD), "WILDFIRE is not enough")
         director.fly(waveIndex = 0, combo = 13)
-        assertEquals(1f, music.level(MusicLayer.LEAD), "HELLFIRE is")
+        assertEquals(1f, music.level(MusicLayer.LEAD), "FIRESTORM is")
     }
 
     /** Over the tune the layers come a rung apart: the hotter the fire, the more each rung brings. */
@@ -287,16 +289,16 @@ class MusicDirectorTest {
         assertEquals(
             setOf(MusicLayer.BED, MusicLayer.PULSE, MusicLayer.DRIVE, MusicLayer.LEAD),
             music.playing(),
-            "INFERNO in the second wave brings the melody",
+            "WILDFIRE in the second wave brings the melody",
         )
         director.fly(waveIndex = 1, combo = 13)
-        assertEquals(1f, music.level(MusicLayer.BOOM), "HELLFIRE, the 808s")
+        assertEquals(1f, music.level(MusicLayer.BOOM), "FIRESTORM, the 808s")
         assertEquals(0f, music.level(MusicLayer.ROLL))
         director.fly(waveIndex = 1, combo = 18)
-        assertEquals(1f, music.level(MusicLayer.ROLL), "BLUE FLAME, the rolling hats")
+        assertEquals(1f, music.level(MusicLayer.ROLL), "COMET, the rolling hats")
         assertEquals(0f, music.level(MusicLayer.CHOP))
         director.fly(waveIndex = 1, combo = 25)
-        assertEquals(1f, music.level(MusicLayer.CHOP), "WHITE HOT, the chopped voices")
+        assertEquals(1f, music.level(MusicLayer.CHOP), "STAR, the chopped voices")
         assertEquals(0f, music.level(MusicLayer.FURY), "and still nothing of the boss's")
     }
 

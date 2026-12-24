@@ -38,6 +38,7 @@ import at.smiech.engine.Graphics
 import at.smiech.engine.Lighting
 import at.smiech.engine.Pixmap
 import at.smiech.engine.Raster
+import at.smiech.engine.TextShape
 import at.smiech.engine.impl.ComposeGraphics.Companion.LIGHT_CELL
 import at.smiech.engine.impl.ComposeGraphics.Companion.MAX_TINTS
 import kotlin.math.abs
@@ -127,6 +128,9 @@ class ComposeGraphics(
         TEXT_CACHE_SIZE,
     )
     private val styles = HashMap<Int, TextStyle>()
+
+    /** Every string's shape asked for so far, by its size; see [textShape]. */
+    private val textShapes = HashMap<Int, HashMap<String, TextShape>>()
 
     /**
      * The recorded frame: each command's opcode and arguments in [ints], its float arguments in
@@ -628,6 +632,35 @@ class ComposeGraphics(
 
     /** The laid-out width, rounded up, so text placed by it never runs past its alignment edge. */
     override fun measureString(s: String, fontSize: Int): Int = layout(s, fontSize).size.width
+
+    /**
+     * The glyphs drawn into a small picture of their own and read back: a pixel at least half
+     * covered is inked. Each is kept, since a swelling string goes through the same few sizes every
+     * time.
+     */
+    override fun textShape(s: String, fontSize: Int): TextShape =
+        textShapes.getOrPut(fontSize) { HashMap() }.getOrPut(s) {
+            val layout = layout(s, fontSize)
+            val width = layout.size.width.coerceAtLeast(1)
+            val height = layout.size.height.coerceAtLeast(1)
+            val image = ImageBitmap(width, height)
+            offscreen.draw(
+                FRAME_DENSITY,
+                LayoutDirection.Ltr,
+                Canvas(image),
+                Size(width.toFloat(), height.toFloat())
+            ) {
+                drawText(layout, Color.White, drawStyle = Fill)
+            }
+            val pixels = IntArray(width * height)
+            image.readPixels(pixels)
+            TextShape(
+                width,
+                height,
+                layout.firstBaseline.roundToInt(),
+                BooleanArray(pixels.size) { pixels[it] ushr 24 >= HALF_COVERED }
+            )
+        }
 
     /**
      * Draws the recorded frame into [image], scaled to fill it, on the CPU, for the recorder and
@@ -1739,6 +1772,9 @@ class ComposeGraphics(
         private const val OPAQUE = 0xFF000000.toInt()
         private const val RADIANS_PER_DEGREE = 0.017453292f
         private const val TEXT_CACHE_SIZE = 64
+
+        /** The alpha from which a pixel of a glyph counts as inked. */
+        private const val HALF_COVERED = 0x80
 
         private val FRAME_DENSITY = Density(1f)
 

@@ -2,6 +2,7 @@ package at.smiech.cyanbat.ui.game
 
 import at.smiech.engine.Graphics
 import at.smiech.engine.Pixmap
+import at.smiech.engine.TextShape
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -93,6 +94,52 @@ class ComboFireTest {
         fire.stoke(0, HEIGHT, 10)
         fire.stoke(0, -1, 10)
         assertFalse(fire.lit)
+    }
+
+    /** The letters are the fuel, so the fire has to come out of every side of them. */
+    @Test
+    fun `it burns out of every side of the shape it is given`() {
+        val fire = ComboFire(40, 40, Random(7))
+        // A block 8 cells wide and 6 tall, from (16, 24) to (23, 29).
+        fire.addFuel(TextShape.block(16, 12), 32, 48, cell = 2)
+        fire.spreadFuel()
+        val g = RectRecordingGraphics()
+        repeat(80) {
+            fire.rise()
+            fire.burn(heat = 12f, reach = 2f)
+            fire.draw(g, 0, 0, 1, PALETTE, 12)
+        }
+        assertTrue(g.rects.any { it.x < 16 && it.y in 24..29 }, "nothing licks out on the left")
+        assertTrue(g.rects.any { it.right > 24 && it.y in 24..29 }, "nothing on the right")
+        assertTrue(g.rects.any { it.y > 29 }, "nothing licks out underneath")
+        assertTrue(g.rects.any { it.y < 18 }, "no flames stand on top")
+        assertTrue(g.rects.none { it.y > 29 + 3 }, "it burns further off than it reaches")
+    }
+
+    @Test
+    fun `it licks in and out rather than holding one outline`() {
+        val fire = ComboFire(40, 40, Random(7))
+        fire.addFuel(TextShape.block(16, 12), 32, 48, cell = 2)
+        fire.spreadFuel()
+        val outlines = (0 until 40).map {
+            fire.rise()
+            fire.burn(heat = 12f, reach = 2f)
+            val g = RectRecordingGraphics()
+            fire.draw(g, 0, 0, 1, PALETTE, 12)
+            g.rects.map { rect -> Triple(rect.x, rect.y, rect.width) }
+        }
+        assertEquals(outlines.size, outlines.toSet().size, "it stood still")
+    }
+
+    @Test
+    fun `a shape taken away no longer burns`() {
+        val fire = ComboFire(40, 40, Random(7))
+        fire.addFuel(TextShape.block(16, 12), 32, 48, cell = 2)
+        fire.spreadFuel()
+        fire.clearFuel()
+        fire.burn(heat = 12f, reach = 2f)
+        assertFalse(fire.lit)
+        assertEquals(-1, fire.edgeCell())
     }
 
     /** Fed right up to both edges, where a careless drift would read off the end of a row. */

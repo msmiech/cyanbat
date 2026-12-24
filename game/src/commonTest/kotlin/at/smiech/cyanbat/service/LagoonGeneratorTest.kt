@@ -9,6 +9,8 @@ import at.smiech.cyanbat.util.FRAME_BUFFER_WIDTH
 import at.smiech.cyanbat.util.NAGA_FRAME
 import at.smiech.cyanbat.util.NAGA_SPACING_MOST
 import at.smiech.cyanbat.util.NAGA_SPLASH_FRAME
+import at.smiech.cyanbat.util.NAGA_SPRAY_BOLTS
+import at.smiech.cyanbat.util.NAGA_SPRAY_GAP
 import at.smiech.cyanbat.util.SKY_VIPER_FRAME
 import at.smiech.cyanbat.util.SKY_VIPER_NECK_BACK
 import at.smiech.cyanbat.util.TICK_INITIAL
@@ -349,7 +351,7 @@ class LagoonGeneratorTest {
             world.getComponent(
                 it,
                 EnemyBehaviorComponent::class
-            )?.type == at.smiech.engine.ecs.EnemyMovementType.SINE
+            )?.type == at.smiech.engine.ecs.EnemyMovementType.SERPENTINE
         }
         assertEquals(2, kraits.size, "a rise in phase three called up ${kraits.size} kraits")
     }
@@ -611,4 +613,78 @@ class LagoonGeneratorTest {
     }
 
     // endregion
+
+    /** The curtain is the whole of the attack, so there is always one way through it, on screen. */
+    @Test
+    fun `from its third phase it sprays a curtain with one gap in it`() {
+        bat()
+        val (generator, head) = nagaFight()
+        val health = world.getComponent(head, HealthComponent::class)!!
+        health.hitPoints = (health.maxHitPoints * 0.5f).toInt()
+        generator.tick()
+
+        generator.until(NagaBrain.Act.DRAW_UP)
+        var told = 0f
+        while (generator.brain().act == NagaBrain.Act.DRAW_UP) {
+            generator.tick()
+            told += TICK_INITIAL
+        }
+        assertTrue(told > 0.8f, "it sprayed after ${told}s of warning")
+        val heights = mutableListOf<Float>()
+        while (generator.brain().act == NagaBrain.Act.SPRAY) {
+            fired.clear()
+            generator.tick()
+            if (head in fired) heights += rectOf(head).centerY
+        }
+        // The last bolt goes on the tick after, as it starts to sink.
+        fired.clear()
+        generator.tick()
+        if (head in fired) heights += rectOf(head).centerY
+        assertEquals(NAGA_SPRAY_BOLTS - NAGA_SPRAY_GAP, heights.size, "bolts at $heights")
+        val steps = heights.zipWithNext { a, b -> b - a }.sorted()
+        // Room for the bat, 40 tall, and to spare; and everywhere else none.
+        assertTrue(steps.last() > 90f, "the gap is only ${steps.last()} tall: $heights")
+        assertTrue(steps[steps.size - 2] < 40f, "there is a second way through: $steps")
+    }
+
+    @Test
+    fun `it sprays only from its third phase and on every rise of its last`() {
+        assertTrue((0 until 8).none { NagaBrain.spraysOn(1, it) || NagaBrain.spraysOn(2, it) })
+        assertEquals(
+            listOf(true, false, true, false),
+            (0 until 4).map { NagaBrain.spraysOn(3, it) },
+        )
+        assertTrue((0 until 4).all { NagaBrain.spraysOn(5, it) })
+    }
+
+    /** From its second phase the swoop has a twin that comes from below, told in the same way. */
+    @Test
+    fun `from its first wound it also gathers low and climbs at where the bat was`() {
+        val bat = bat(x = 120f, y = 80f)
+        val (generator, head) = viperFight()
+        generator.until { generator.viper().arrived }
+        val health = world.getComponent(head, HealthComponent::class)!!
+        health.hitPoints = (health.maxHitPoints * 0.5f).toInt()
+
+        var low = 0f
+        generator.until(seconds = 40f) {
+            val gathering = generator.viper().act == SkyViperBrain.Act.REAR &&
+                    rectOf(head).centerY > HEIGHT * 0.7f
+            if (gathering) low += TICK_INITIAL
+            generator.viper().act == SkyViperBrain.Act.SWOOP && rectOf(head).centerY > HEIGHT / 2f
+        }
+        assertTrue(low > 0.5f, "it climbed after ${low}s of warning")
+
+        val from = rectOf(head)
+        val batRect = rectOf(bat)
+        world.getComponent(bat, TransformComponent::class)!!.rect = batRect.offset(0f, 200f)
+        generator.run(0.3f)
+        val now = rectOf(head)
+        assertTrue(now.centerY < from.centerY - 10f, "it did not climb")
+        val turned = abs(
+            atan2(now.centerY - from.centerY, now.centerX - from.centerX) -
+                    atan2(batRect.centerY - from.centerY, batRect.centerX - from.centerX)
+        ) * 57.29578f
+        assertTrue(turned < 5f || turned > 355f, "it turned $turned degrees after the bat")
+    }
 }

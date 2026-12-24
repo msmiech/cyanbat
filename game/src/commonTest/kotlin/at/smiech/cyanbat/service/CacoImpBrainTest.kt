@@ -393,4 +393,53 @@ class CacoImpBrainTest {
         assertEquals(emptyList(), phases)
         assertEquals(0, summons)
     }
+
+    @Test
+    fun `in its third phase it hops between the top and the bottom and spits as it lands`() {
+        woundTo(0.55f)
+        tick()
+        val stops = mutableListOf<Float>()
+        var still = 0f
+        var last = rect
+        fired.clear()
+        var hopping = 0
+        repeat((14f / TICK_INITIAL).toInt()) {
+            val before = fired.size
+            tick()
+            val speed = abs(rect.top - last.top)
+            last = rect
+            if (speed > 2f) {
+                hopping++
+                assertEquals(before, fired.size, "it spat in mid-hop")
+            }
+            still = if (speed < 0.2f) still + TICK_INITIAL else 0f
+            if (still in 0.3f..(0.3f + TICK_INITIAL)) stops += rect.centerY
+        }
+        assertTrue(hopping > 40, "it never hopped")
+        assertTrue(stops.any { it < 120f } && stops.any { it > 240f }, "it stopped at $stops")
+        assertTrue(fired.size >= 3, "it threw nothing as it landed")
+    }
+
+    @Test
+    fun `ablaze it charges in pairs with the second wound up faster but still wound up`() {
+        woundTo(0.15f)
+        val windups = mutableListOf<Float>()
+        val rests = mutableListOf<Float>()
+        var move = brain.move
+        var lasted = 0f
+        repeat((40f / TICK_INITIAL).toInt()) {
+            tick()
+            lasted += TICK_INITIAL
+            if (brain.move != move) {
+                if (move == CacoImpBrain.Move.WINDUP) windups += lasted
+                if (move == CacoImpBrain.Move.STATION) rests += lasted
+                move = brain.move
+                lasted = 0f
+            }
+        }
+        assertTrue(windups.size >= 4, "it charged ${windups.size} times")
+        assertTrue(windups.min() > 0.7f, "it charged after ${windups.min()}s of warning")
+        assertTrue(rests.drop(1).any { it < 0.8f }, "no charge followed on another: $rests")
+        assertTrue(rests.any { it > 1.5f }, "it never rested between pairs: $rests")
+    }
 }

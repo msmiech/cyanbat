@@ -2,36 +2,41 @@
 # requires-python = ">=3.9"
 # dependencies = ["pillow"]
 # ///
-"""Generate the shots: one bolt, four frames of it, in every colorway that fires it - and the hit each
-one leaves where it is spent, in the same colorways.
+"""Generate the shots: the bat's lance and the fireball everything hostile throws, four frames of each,
+in every colorway that fires them - and the hit each one leaves where it is spent, in the same
+colorways.
 
 Kept as a script rather than a loose PNG so the pixel art stays editable: tweak the maps below
 and re-run, instead of reverse-engineering colors out of the image.
 
     uv run tools/generate_shot_sprite.py
 
-The bolt points right, which is the only direction the *player* fires; enemy shots travel left and
-are turned by `FacingSystem`, so one drawing serves both.
+Both point right, which is the only direction the *player* fires; enemy shots travel left and are
+turned by `FacingSystem`, so one drawing serves every heading.
 
-It burns as it flies. Its core throbs, and each throb sends a ripple back down its body - the shape of
-its own nose, set further back every frame, brightening the body and then the tail as it passes -
-while the tail's ragged end flickers. The outline never moves, so the bolt keeps its shape at any
-speed and only the light inside it runs; four frames loop, as the game plays them.
+The two are different shapes on purpose. The screen can hold the bat's shots and a boss's ring at
+once, and which ones hurt has to be told at a glance, by day and in the dark, and by a player who does
+not see the difference between their colors. So the bat's is a lance, long and slim and pointed, and
+clean at its edges; and a hostile shot is a ball, round and heavy, in a near-black rim that stands it
+out from the desert's pale noon as well as from the cave, trailing a ragged flame.
+
+Both burn as they fly. The lance's white heart throbs, and each throb sends bands of light running
+back down it; the fireball's core rolls inside it and its flame licks. The outline of the part that
+hurts never moves, so a shot keeps its shape at any speed and only the light inside it runs; four
+frames loop, as the game plays them.
 
 Fourteen colorways, laid out left to right and addressed the way the enemy sheet is: each one's four
 frames side by side, then the next one's. The player's is cyan, the next three are the cave's enemy
 palettes from `generate_enemy_sprites.py` - violet, amber and crimson - the next three are the
 jungle's shooters, the next is the desert's boss, the next five are the elites', one per
 `ElitePalette`, and the last is the lagoon's boss - so a shot is the same color as whatever fired it.
-That matters more than it sounds: the screen can hold the bat's shots and the boss's at once,
-travelling in opposite directions, and before this they were the same cyan bolt. Which ones were
-dangerous had to be worked out from which way they were moving.
 
 Heavy Rounds makes the bat's bolts bigger, and `shotHeavy.png` draws its colorway again at each size,
 a band of four frames per size, top to bottom, so that a bigger bolt is drawn rather than stretched.
 
 The hit (`impact.png`) is laid out the same way, six frames a colorway: a star of light where the shot
-struck, opening into a ring that breaks up as it spreads, with sparks thrown out past it. It is round,
+struck, its points thick at the root, opening into a ring that breaks up as it spreads, with sparks
+thrown out past it. It is round,
 so it needs no turning to match the way the shot came in, and it is a good deal smaller than a death's
 blast: a hit is not a kill, and a tough enemy under fire would be lost behind effects the size of one.
 """
@@ -42,12 +47,13 @@ from math import atan2, cos, floor, hypot, pi, sin, sqrt
 
 from PIL import Image
 
-# . transparent   f the tail's wisps   d dim tail   c body   h hot core   w white-hot tip and heart
+# . transparent   f the tail's wisps   o the fireball's rim   d dim tail   c body   h hot core
+# w white-hot heart
 #
-# The bolt is drawn from its outline rather than from a pixel map, so that it can be drawn again at
-# every size Heavy Rounds gives the bat's: stretched nearest-neighbor, a pixel of art came out one
-# pixel wide here and two there, and the bolt went lumpy. Drawn at each size, it keeps the pixel
-# density of the rest of the art, and a clean outline, at all of them.
+# The shots are drawn from their outlines rather than from a pixel map, so that the bat's can be drawn
+# again at every size Heavy Rounds gives it: stretched nearest-neighbor, a pixel of art came out one
+# pixel wide here and two there, and it went lumpy. Drawn at each size, it keeps the pixel density of
+# the rest of the art, and a clean outline, at all of them.
 #
 # Its box is 24x12 at the base size, but the outline fills a column and a row less: a blit paints one
 # column and one row short of its frame (`ComposeGraphics.drawPixmap`), and a nose drawn out to the
@@ -55,42 +61,52 @@ from PIL import Image
 FRAME_WIDTH = 24
 FRAME_HEIGHT = 12
 
-# The outline, as a half-thickness along the bolt from the tail's end (0) to the nose (1), against the
-# widest: a nose rounded as an ellipse from `nose_from` on, and a tail tapering back from it to `tip`,
-# bowed outward by a `curve` under 1.
-BOLT = dict(nose_from=0.6, tip=0.1, curve=0.7)
-# The solid body inside it, from `BODY_FROM` along the bolt to the same nose; behind and around it is
-# the dim tail. It has no tip of its own, so it ends in a curve the tail wraps round.
-BODY_FROM = 0.22
-BODY = dict(nose_from=0.6, tip=0.0, curve=0.5)
-# How thick the white-hot rim round the nose is at its point, in pixels at the base size. It thins to
-# nothing toward the top and the bottom, as light on a rounded nose does.
-RIM = 2.0
-
 FRAMES = 4
 
-# The core at each of its three sizes, in pixels at the base size: the hot core's half-length and
-# half-height, then the white heart's. Each is an ellipse whose front stays at `CORE_FRONT` of the way
-# along, so the core swells toward the back of the bolt and the throb pushes into the body the ripple
-# then carries off.
-CORES = (
-    (2.5, 1.0, 1.0, 1.0),  # small
-    (3.5, 2.0, 2.0, 1.0),  # middling
-    (4.5, 3.0, 3.0, 2.0),  # large
+# --- the bat's lance ---
+#
+# Its outline, as a half-thickness along it from the tail's end (0) to the point (1), against the
+# widest: widest at `shoulder`, drawn in to a point ahead of it by `nose`, and behind it tapering to a
+# thread, bowed inward by a `taper` over 1.
+LANCE = dict(shoulder=0.64, nose=0.55, taper=0.95)
+# How much of its box's height it is at its widest.
+LANCE_GIRTH = 0.78
+# The body inside it: how far in from the outline it starts, in pixels at the base size, and how far
+# back it reaches. What is left round it is the dim glow, which edges it on a pale sky. Whatever is
+# tuned here, the body has to stay the color most of it is drawn in: it is the light the shot gives.
+LANCE_EDGE = 0.6
+LANCE_BODY_FROM = 0.08
+# The white heart, a spindle along its middle: frame by frame, where it starts and how thick it is at
+# its thickest, in pixels at the base size. It ends just behind the point.
+HEART = ((0.42, 1.2), (0.5, 0.9), (0.58, 0.6), (0.5, 0.9))
+HEART_TO = 0.96
+# The bands of light running back down it: how far apart, how wide, and how far they have got, frame by
+# frame, all in pixels at the base size. They move a quarter of their spacing a frame, so the loop
+# closes.
+BAND_APART = 8.0
+BAND_WIDTH = 1.5
+
+# --- the fireball ---
+#
+# The ball: its middle along the frame, and its radius, rim and all, in pixels.
+BALL_X = 17.4
+BALL_RADIUS = 5.6
+RIM_WIDTH = 1.25
+# Its hot core and white heart, as radii, and where they have rolled to off the ball's middle, frame by
+# frame: round, a little forward of it, where it is hottest.
+CORE_RADIUS = 2.6
+CORE_HEART = 1.5
+CORE_ROLL = ((1.3, 0.0), (0.7, -0.8), (0.2, 0.0), (0.7, 0.8))
+# Its flame, a tongue a row down from the top: how far back from the ball's middle each reaches, frame
+# by frame, in pixels. The middle ones reach furthest, and which of them leads changes every frame.
+TONGUES = (
+    (0, 4, 8, 11, 12, 16, 13, 9, 7, 3, 0),
+    (0, 3, 7, 9, 14, 14, 11, 12, 8, 4, 0),
+    (0, 4, 6, 11, 12, 13, 15, 10, 8, 3, 0),
+    (0, 5, 8, 10, 11, 15, 13, 11, 6, 4, 0),
 )
-CORE_FRONT = 0.93
-
-# Frame by frame: the core's size, and how far behind the nose the ripple has got, in pixels at the
-# base size. The core is at its largest as the ripple leaves it, and the ripple is the rim set back,
-# moving three pixels a frame, so it is never in two places at once.
-CORE_SIZES = (2, 1, 0, 1)
-RIPPLE_BACK = (6, 9, 12, 15)
-
-# The rows of the tail's ragged end, counted down the base size's box, that trail a wisp a pixel
-# further back, frame by frame; the others draw theirs in a pixel. It is the end of the tail
-# flickering, as the end of a flame does. A bigger bolt maps its rows onto these.
-TAIL_ROWS = (4, 5, 6, 7)
-TAIL_WISPS = ((5, 6), (4, 7), (6,), (5, 6))
+# How much of each tongue is the body's color before it dims to the tail's.
+TONGUE_LIT = 0.62
 
 # The sizes Heavy Rounds draws the bat's bolts at, as `SHOT_SCALE_PER_LEVEL` and `MAX_SHOT_SIZE_LEVEL`
 # in `CyanBatConstants` declare them: the box at each is the base box scaled and rounded, as the game
@@ -149,6 +165,9 @@ COLORWAYS = (
 # How opaque a wisp is: the tail's own color, but as faint again as the tail.
 WISP_ALPHA = 96
 
+# How bright the fireball's rim is, against its tail's color.
+RIM_SHADE = 0.28
+
 # --- the hit -------------------------------------------------------------------------------------
 
 # Odd, so the star has a middle pixel to be drawn around.
@@ -162,7 +181,8 @@ TAU = 2.0 * pi
 #   halo     the hot core around it
 #   rays     the star's four long points: how far they reach, the key of their tips and of the rest
 #   diagonal its four short points: how far they reach, and their key
-#   ring     the ring the flash opens into: its radius, key, and how broken up it is, as 0..1
+#   ring     the ring the flash opens into: its radius, key, how broken up it is, as 0..1, and half
+#            how thick it is
 #   sparks   how far out the sparks have flown, and their key
 #
 # The star is all there is for the first two frames and gone by the third: a hit is an instant, and
@@ -172,15 +192,17 @@ TAU = 2.0 * pi
 IMPACT = (
     dict(core=(1.5, "w"), halo=(3.0, "h"), rays=(7.5, "w", "h"), diagonal=(4.6, "h"), ring=None, sparks=None),
     dict(core=(2.0, "w"), halo=(3.6, "h"), rays=(8.5, "w", "h"), diagonal=(5.8, "c"), ring=None, sparks=(4.6, "w")),
-    dict(core=(0.8, "w"), halo=(2.0, "h"), rays=None, diagonal=None, ring=(5.4, "c", 0.15), sparks=(6.8, "h")),
-    dict(core=None, halo=(0.8, "c"), rays=None, diagonal=None, ring=(7.3, "c", 0.35), sparks=(8.3, "c")),
-    dict(core=None, halo=None, rays=None, diagonal=None, ring=(8.7, "d", 0.5), sparks=(9.4, "d")),
+    dict(core=(0.8, "w"), halo=(2.0, "h"), rays=None, diagonal=None, ring=(5.2, "c", 0.1, 0.95), sparks=(6.8, "h")),
+    dict(core=None, halo=(0.8, "c"), rays=None, diagonal=None, ring=(7.2, "c", 0.35, 0.8), sparks=(8.3, "c")),
+    dict(core=None, halo=None, rays=None, diagonal=None, ring=(8.7, "d", 0.5, 0.6), sparks=(9.4, "d")),
     dict(core=None, halo=None, rays=None, diagonal=None, ring=None, sparks=(10.2, "f")),
 )
 
 # How many sparks a hit throws, and how far each flies against the others, so they do not all land
 # on the ring. Their headings are spread evenly round and then jittered, so none of them bunch up.
 SPARK_COUNT = 9
+# How much of a long point, from the middle out, is three pixels thick.
+RAY_ROOT = 0.5
 SPARK_REACH = (0.75, 1.2)
 # How many arcs the ring is broken into as it spreads, each with a strength of its own: an arc goes
 # once the ring's own `broken` passes it.
@@ -193,19 +215,20 @@ TRANSPARENT = (0, 0, 0, 0)
 
 
 def palette(ramp):
-    """A colorway's whole palette: its ramp, the hot core between its body and its tip, and wisps."""
+    """A colorway's whole palette: its ramp, the hot core between its body and its tip, the wisps, and
+    the rim, its tail's color most of the way to black."""
     hot = tuple((a + b + 1) // 2 for a, b in zip(ramp["c"][:3], ramp["w"][:3])) + (255,)
-    return {**ramp, "h": hot, "f": ramp["d"][:3] + (WISP_ALPHA,)}
+    rim = tuple(round(a * RIM_SHADE) for a in ramp["d"][:3]) + (255,)
+    return {**ramp, "h": hot, "f": ramp["d"][:3] + (WISP_ALPHA,), "o": rim}
 
 
-def profile(u, nose_from, tip, curve):
-    """The half-thickness of an outline [u] of the way along it, against its widest."""
-    if u >= 1:
+def profile(u, shoulder, nose, taper):
+    """The half-thickness of the lance's outline [u] of the way along it, against its widest."""
+    if u >= 1 or u <= 0:
         return 0.0
-    if u > nose_from:
-        along = (u - nose_from) / (1 - nose_from)
-        return sqrt(1 - along * along)
-    return tip + (1 - tip) * (max(u, 0.0) / nose_from) ** curve
+    if u > shoulder:
+        return (1 - (u - shoulder) / (1 - shoulder)) ** nose
+    return (u / shoulder) ** taper
 
 
 def box(level):
@@ -214,76 +237,74 @@ def box(level):
     return floor(FRAME_WIDTH * scale + 0.5), floor(FRAME_HEIGHT * scale + 0.5), scale
 
 
-def bolt(frame, level=0):
+def lance(frame, level=0):
+    """The bat's shot at Heavy Rounds size [level]."""
     frame_width, frame_height, scale = box(level)
     # The outline fills the box less its last column and row, which the blit never paints.
     width, height = frame_width - 1, frame_height - 1
     middle = height / 2
-    nose_from = BOLT["nose_from"] * width
-    nose_length = width - nose_from
-    rim = RIM * scale
-
-    def across(y):
-        return abs(y + 0.5 - middle) / middle
-
-    def inside(x, y):
-        return across(y) <= profile((x + 0.5) / width, **BOLT)
-
-    def in_body(x, y):
-        along = ((x + 0.5) / width - BODY_FROM) / (1 - BODY_FROM)
-        return along > 0 and across(y) <= profile(along, **BODY)
-
-    def on_rim(x, y, back=0.0):
-        """Whether ([x], [y]) is on the nose's rim, or on the rim set [back] pixels behind it."""
-        ahead = x + 0.5 + back - nose_from
-        if ahead <= 0 or across(y) >= 1:
-            return False
-        # The row's share of the nose, which the rim's thickness shrinks with.
-        share = sqrt(1 - across(y) ** 2)
-        return (nose_length - rim) * share < ahead <= nose_length * share
+    heart_from, heart_thick = HEART[frame]
 
     grid = [["." for _ in range(frame_width)] for _ in range(frame_height)]
     for y in range(height):
+        down = abs(y + 0.5 - middle)
         for x in range(width):
-            if inside(x, y):
-                grid[y][x] = "w" if on_rim(x, y) else "c" if in_body(x, y) else "d"
-
-    # The ripple: the nose's rim, set back. On the body it is the hot core's color, and on the tail
-    # it lifts the tail to the body's.
-    back = RIPPLE_BACK[frame] * scale
-    for y in range(height):
-        for x in range(width):
-            if on_rim(x, y, back):
-                if grid[y][x] == "c":
-                    grid[y][x] = "h"
-                elif grid[y][x] == "d":
-                    grid[y][x] = "c"
-
-    # The core over it, since the ripple comes out of the core; inside the rim, which stays white.
-    front = CORE_FRONT * width
-    hot_length, hot_height, white_length, white_height = CORES[CORE_SIZES[frame]]
-    for y in range(height):
-        for x in range(width):
-            if grid[y][x] in ".w":
+            u = (x + 0.5) / width
+            half = profile(u, **LANCE) * middle * LANCE_GIRTH
+            # The middle row is always drawn, or the thread of the tail and the point fall between
+            # pixels.
+            if down > half and not (down < 0.5 and u > 0.08):
                 continue
-            down = (y + 0.5 - middle) / scale
-            for length, half, key in ((hot_length, hot_height, "h"), (white_length, white_height, "w")):
-                along = (x + 0.5 - front) / scale + length
-                if (along / length) ** 2 + (down / half) ** 2 <= 1:
-                    grid[y][x] = key
+            key = "d"
+            if u > LANCE_BODY_FROM and (down <= half - LANCE_EDGE or down < 0.5):
+                key = "c"
+            # The bands lift the body they pass over to the core's color.
+            run = ((width - x - 0.5) / scale - frame * BAND_APART / FRAMES + down / scale * 0.8)
+            if run % BAND_APART < BAND_WIDTH and u < 0.86:
+                key = "h" if key == "c" else key
+            if heart_from < u < HEART_TO:
+                along = (u - heart_from) / (HEART_TO - heart_from)
+                # Thickest two thirds of the way along, as the lance is.
+                thick = heart_thick * scale * min(along / 0.66, (1 - along) / 0.34) ** 0.6
+                if down <= max(thick, 0.5):
+                    key = "w"
+                elif down <= thick + scale and key == "c":
+                    key = "h"
+            if x == width - 1:
+                key = "w"
+            grid[y][x] = key
+    # The thread of its tail comes and goes a pixel, as the end of a flame does.
+    row = grid[height // 2]
+    end = next(x for x, key in enumerate(row) if key != ".")
+    row[end] = "f"
+    if frame % 2:
+        row[end] = "."
+        row[end + 1] = "f"
+    return grid
 
-    # The end of the tail: a wisp a pixel further back on some rows, and drawn in a pixel on the rest.
+
+def fireball(frame):
+    """What everything hostile throws."""
+    width, height = FRAME_WIDTH - 1, FRAME_HEIGHT - 1
+    middle = height / 2
+    core_x, core_y = CORE_ROLL[frame]
+    grid = [["." for _ in range(FRAME_WIDTH)] for _ in range(FRAME_HEIGHT)]
     for y in range(height):
-        row = floor((y + 0.5 - middle) / scale + FRAME_HEIGHT / 2)
-        if row not in TAIL_ROWS:
-            continue
-        end = next(x for x, key in enumerate(grid[y]) if key != ".")
-        if row in TAIL_WISPS[frame]:
-            grid[y][max(end - 1, 0)] = "f"
-        else:
-            grid[y][end] = "."
-            if grid[y][end + 1] == "d":
-                grid[y][end + 1] = "f"
+        down = y + 0.5 - middle
+        for x in range(width):
+            across = x + 0.5 - BALL_X
+            away = hypot(across, down)
+            if away <= BALL_RADIUS - RIM_WIDTH:
+                from_core = hypot(across - core_x, down - core_y)
+                grid[y][x] = "w" if from_core <= CORE_HEART else "h" if from_core <= CORE_RADIUS else "c"
+                continue
+            # Behind the ball the flame, tongue by tongue; the rim closes round the rest of it.
+            reach = TONGUES[frame][y]
+            if across < -1.5 and -across <= reach:
+                lit = -across <= reach * TONGUE_LIT and abs(down) < 3
+                grid[y][x] = "f" if -across > reach - 1 else "c" if lit else "d"
+            elif away <= BALL_RADIUS:
+                grid[y][x] = "o"
     return grid
 
 
@@ -297,10 +318,10 @@ def impact(spec, sparks, arcs):
             grid[y][x] = key
 
     if spec["ring"]:
-        radius, key, broken = spec["ring"]
+        radius, key, broken, thick = spec["ring"]
         for y in range(size):
             for x in range(size):
-                if abs(hypot(x - middle, y - middle) - radius) > 0.5:
+                if abs(hypot(x - middle, y - middle) - radius) > thick:
                     continue
                 arc = int((atan2(y - middle, x - middle) % TAU) / TAU * len(arcs)) % len(arcs)
                 if arcs[arc] >= broken:
@@ -311,6 +332,10 @@ def impact(spec, sparks, arcs):
         for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
             for step in range(1, int(reach) + 1):
                 put(middle + dx * step, middle + dy * step, tip if step > reach - 2 else rest)
+                # Thick at the root, so it is a blade of light rather than a hair.
+                if step <= reach * RAY_ROOT:
+                    for side in (-1, 1):
+                        put(middle + dx * step + dy * side, middle + dy * step + dx * side, "c")
 
     if spec["diagonal"]:
         reach, key = spec["diagonal"]
@@ -338,26 +363,28 @@ def impact(spec, sparks, arcs):
     return grid
 
 
-def save(name, grids, width, height):
-    """Every colorway of [grids], each one's frames side by side and then the next colorway's."""
-    sheet = Image.new("RGBA", (width * len(grids) * len(COLORWAYS), height), TRANSPARENT)
+def save(name, grids_of, width, height):
+    """Every colorway's grids, as [grids_of] gives them for its index: each one's frames side by side
+    and then the next colorway's."""
+    frames = len(grids_of(0))
+    sheet = Image.new("RGBA", (width * frames * len(COLORWAYS), height), TRANSPARENT)
     for index, ramp in enumerate(COLORWAYS):
         colors = palette(ramp)
-        for frame, grid in enumerate(grids):
-            left = (index * len(grids) + frame) * width
+        for frame, grid in enumerate(grids_of(index)):
+            left = (index * frames + frame) * width
             for y, row in enumerate(grid):
                 for x, key in enumerate(row):
                     if key != ".":
                         sheet.putpixel((left + x, y), colors[key])
     path = ASSETS / name
     sheet.save(path)
-    print(f"{path} ({sheet.width}x{sheet.height}, {len(COLORWAYS)} colorways of {len(grids)} frames of {width}x{height})")
+    print(f"{path} ({sheet.width}x{sheet.height}, {len(COLORWAYS)} colorways of {frames} frames of {width}x{height})")
 
 
 def save_heavy(name):
-    """The bat's bolt at every size past the base one: a band of its frames per size, top to bottom,
+    """The bat's lance at every size past the base one: a band of its frames per size, top to bottom,
     each frame as wide as its box."""
-    bands = [(box(level), [bolt(frame, level) for frame in range(FRAMES)])
+    bands = [(box(level), [lance(frame, level) for frame in range(FRAMES)])
              for level in range(1, MAX_SIZE_LEVEL + 1)]
     widest = max(width for (width, _, _), _ in bands)
     tall = sum(height for (_, height, _), _ in bands)
@@ -377,7 +404,10 @@ def save_heavy(name):
 
 
 def main() -> int:
-    save("shot.png", [bolt(frame) for frame in range(FRAMES)], FRAME_WIDTH, FRAME_HEIGHT)
+    lances = [lance(frame) for frame in range(FRAMES)]
+    fireballs = [fireball(frame) for frame in range(FRAMES)]
+    # The player's colorway is the first; everything after it is hostile.
+    save("shot.png", lambda index: fireballs if index else lances, FRAME_WIDTH, FRAME_HEIGHT)
     save_heavy("shotHeavy.png")
 
     rng = random.Random(SEED)
@@ -386,7 +416,8 @@ def main() -> int:
         for index in range(SPARK_COUNT)
     ]
     arcs = [rng.random() for _ in range(RING_ARCS)]
-    save("impact.png", [impact(spec, sparks, arcs) for spec in IMPACT], IMPACT_FRAME, IMPACT_FRAME)
+    impacts = [impact(spec, sparks, arcs) for spec in IMPACT]
+    save("impact.png", lambda index: impacts, IMPACT_FRAME, IMPACT_FRAME)
     return 0
 
 
