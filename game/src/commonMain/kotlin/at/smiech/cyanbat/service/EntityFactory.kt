@@ -10,6 +10,7 @@ import at.smiech.cyanbat.ecs.EmberComponent
 import at.smiech.cyanbat.ecs.GunComponent
 import at.smiech.cyanbat.ecs.OrbComponent
 import at.smiech.cyanbat.ecs.OrbitSystem
+import at.smiech.cyanbat.ecs.WeightComponent
 import at.smiech.cyanbat.util.BAT_FRAME_WIDTH
 import at.smiech.cyanbat.util.BAT_LIGHT_COLOR
 import at.smiech.cyanbat.util.BAT_LIGHT_RADIUS
@@ -25,6 +26,7 @@ import at.smiech.cyanbat.util.CACO_IMP_SMOULDER_INTENSITY
 import at.smiech.cyanbat.util.CREATURE_SHINE
 import at.smiech.cyanbat.util.CRITICAL_TEXT_DURATION_SECONDS
 import at.smiech.cyanbat.util.CRITICAL_TEXT_FONT_SIZE
+import at.smiech.cyanbat.util.CRITICAL_WEIGHT
 import at.smiech.cyanbat.util.DAMAGE_PER_HIT
 import at.smiech.cyanbat.util.EMBER_FRAME
 import at.smiech.cyanbat.util.EMBER_FRAME_COUNT
@@ -64,6 +66,7 @@ import at.smiech.cyanbat.util.NAGA_SPLASH_FRAME_SECONDS
 import at.smiech.cyanbat.util.ORB_COLLISION_TOLERANCE
 import at.smiech.cyanbat.util.ORB_FRAME_COUNT
 import at.smiech.cyanbat.util.ORB_FRAME_SECONDS
+import at.smiech.cyanbat.util.ORB_WEIGHT
 import at.smiech.cyanbat.util.PLAYER_IMPACT_LIGHT_RADIUS
 import at.smiech.cyanbat.util.PLAYER_MAX_HIT_POINTS
 import at.smiech.cyanbat.util.PLAYER_SHOT_LIGHT_RADIUS
@@ -108,7 +111,6 @@ import at.smiech.cyanbat.util.TRAIL_DURATION_SECONDS
 import at.smiech.cyanbat.util.TRAIL_INTERVAL_SECONDS
 import at.smiech.cyanbat.util.TRAIL_MIN_SCALE
 import at.smiech.cyanbat.util.WAKE_COLOR
-import at.smiech.cyanbat.util.WAKE_CORE_COLOR
 import at.smiech.cyanbat.util.WAKE_MIN_SCALE
 import at.smiech.cyanbat.util.WOUND_MARKS
 import at.smiech.cyanbat.util.WOUND_ROWS
@@ -117,6 +119,7 @@ import at.smiech.cyanbat.util.heavyShotTop
 import at.smiech.cyanbat.util.orbFrameSize
 import at.smiech.cyanbat.util.shotFrameHeight
 import at.smiech.cyanbat.util.shotFrameWidth
+import at.smiech.cyanbat.util.shotScaleAt
 import at.smiech.engine.EngineColors
 import at.smiech.engine.Pixmap
 import at.smiech.engine.ecs.AnimationComponent
@@ -1019,6 +1022,9 @@ class EntityFactory(val world: World, private val lit: Boolean = false) {
         )
         world.addComponent(id, HealthComponent(SHOT_HIT_POINTS))
         world.addComponent(id, DamageComponent(damage, isCritical = critical))
+        // As heavy as it is big, which only the bat's get, and a critical heavier again.
+        val weight = shotScaleAt(size) * shotScaleAt(size) * if (critical) CRITICAL_WEIGHT else 1f
+        world.addComponent(id, WeightComponent(weight))
         if (lit) {
             // A bolt glows the color of its body, so its light shows whose it is.
             val color = EngineColors.lerp(
@@ -1155,14 +1161,20 @@ class EntityFactory(val world: World, private val lit: Boolean = false) {
     }
 
     /**
-     * The ring of pressure off a heavy blast, centered on ([centerX], [centerY]) and running out to
-     * [reach] over [seconds], drifting with the scenery meanwhile.
+     * The ring of pressure off a heavy blast or blow, centered on ([centerX], [centerY]) and
+     * running out to [reach] over [seconds], drifting with the scenery meanwhile.
      */
-    fun createShockwave(centerX: Float, centerY: Float, reach: Float, seconds: Float): EntityId {
+    fun createShockwave(
+        centerX: Float,
+        centerY: Float,
+        reach: Float,
+        seconds: Float,
+        color: Int = SHOCKWAVE_COLOR
+    ): EntityId {
         val id = world.createEntity()
         world.addComponent(id, TransformComponent(Rect.fromLTWH(centerX, centerY, 0f, 0f)))
         world.addComponent(id, VelocityComponent(Vector2(BURST_DRIFT, 0f)))
-        world.addComponent(id, ShockwaveComponent(SHOCKWAVE_COLOR, reach, seconds))
+        world.addComponent(id, ShockwaveComponent(color, reach, seconds))
         return id
     }
 
@@ -1173,8 +1185,9 @@ class EntityFactory(val world: World, private val lit: Boolean = false) {
      *
      * @param seconds how long it lasts, and so how far behind the bat the wake reaches.
      * @param charged whether Charged Trail has made the wake a weapon: it then shocks enemies it
-     *   touches as a [ContactWeapon.WAKE], with a bright core to show it, and keeps more of its
-     *   size as it fades so its harmful extent stays visible.
+     *   touches as a [ContactWeapon.WAKE], glows deeper for
+     *   [at.smiech.cyanbat.ecs.ChargedWakeSystem]'s lightning to show against, and keeps more of
+     *   its size as it fades so its harmful extent stays visible.
      */
     fun createTrail(
         x: Float,
@@ -1188,16 +1201,25 @@ class EntityFactory(val world: World, private val lit: Boolean = false) {
         world.addComponent(id, TransformComponent(Rect.fromLTWH(x, y, width, height)))
         world.addComponent(id, VelocityComponent(Vector2(TRAIL_DRIFT_PER_TICK, 0f)))
         if (charged) {
-            world.addComponent(
-                id,
-                TrailComponent(WAKE_COLOR, seconds, WAKE_MIN_SCALE, coreColor = WAKE_CORE_COLOR)
-            )
+            world.addComponent(id, TrailComponent(WAKE_COLOR, seconds, WAKE_MIN_SCALE))
             world.addComponent(id, CollisionComponent(0f, CollisionGroup.PLAYER_CONTACT))
             world.addComponent(id, ContactWeaponComponent(ContactWeapon.WAKE))
         } else {
             world.addComponent(id, TrailComponent(EngineColors.CYAN, seconds, TRAIL_MIN_SCALE))
         }
         world.addComponent(id, LifetimeComponent(true))
+        return id
+    }
+
+    /**
+     * The wake's shock at ([x], [y]), about to leap on to another enemy as a [ContactWeapon.LEAP].
+     * It is only what deals that one blow, so whoever makes it takes it away again at once.
+     */
+    fun createLeap(x: Float, y: Float): EntityId {
+        val id = world.createEntity()
+        world.addComponent(id, TransformComponent(Rect.fromLTWH(x, y, 0f, 0f)))
+        world.addComponent(id, CollisionComponent(0f, CollisionGroup.PLAYER_CONTACT))
+        world.addComponent(id, ContactWeaponComponent(ContactWeapon.LEAP))
         return id
     }
 
@@ -1249,6 +1271,7 @@ class EntityFactory(val world: World, private val lit: Boolean = false) {
             side.toFloat(),
             side.toFloat()
         )
+        world.addComponent(id, WeightComponent(ORB_WEIGHT * shotScaleAt(size) * shotScaleAt(size)))
         val animation = world.getComponent(id, AnimationComponent::class)
             ?.copy(frameWidth = side, frameHeight = side)
             ?: AnimationComponent(side, side, ORB_FRAME_COUNT, ORB_FRAME_SECONDS)

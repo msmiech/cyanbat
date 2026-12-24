@@ -72,6 +72,25 @@ class OrbitSystemTest {
         assertTrue(rect.centerY > center!!.centerY, "and go down from there, not up")
     }
 
+    /** What an orb strikes is thrown the way the ring swings it, harder the faster it turns. */
+    @Test
+    fun `an orb is swung along its ring, whatever the bat does`() {
+        val orb = orb(0f)
+        val swing = world.getComponent(orb, OrbComponent::class)!!
+        step()
+        val speed = hypot(swing.velocityX, swing.velocityY)
+        assertEquals(2 * PI.toFloat() * ORB_RADIUS * TICK / ORB_SECONDS_PER_TURN, speed, 0.01f)
+        assertTrue(swing.velocityY > abs(swing.velocityX), "right of the bat it swings down")
+
+        center = Rect.fromLTWH(260f, 90f, 45f, 40f)
+        step()
+        assertEquals(speed, hypot(swing.velocityX, swing.velocityY), 0.01f, "the dash counted")
+
+        secondsPerTurn = ORB_SECONDS_PER_TURN / 2f
+        step()
+        assertEquals(2f * speed, hypot(swing.velocityX, swing.velocityY), 0.01f)
+    }
+
     @Test
     fun `the ring goes round once a turn`() {
         val orb = orb(0f)

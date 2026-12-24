@@ -4,6 +4,7 @@ import at.smiech.cyanbat.resource.Ground
 import at.smiech.cyanbat.service.Anatomy
 import at.smiech.cyanbat.service.AnatomyComponent
 import at.smiech.cyanbat.service.Blood
+import at.smiech.cyanbat.service.Blow
 import at.smiech.cyanbat.service.EnemyGun
 import at.smiech.cyanbat.service.EnemySpecies
 import at.smiech.cyanbat.service.EntityFactory
@@ -150,7 +151,7 @@ class AnatomyTest {
         }
         for (species in EnemySpecies.entries) {
             val id = spawn(species)
-            wreckage.shatter(id, 8f, 0f)
+            wreckage.shatter(id, Blow.toward(300f, 165f, 1f, 0f, force = 1f))
             world.removeEntity(id)
             world.update(TICK_INITIAL, null)
             debris.glowing.draw(world, counting)
@@ -162,6 +163,41 @@ class AnatomyTest {
         }
     }
 
+    /** Where the middle of what is left of an imp is, across, a moment after a blow at [force]. */
+    private fun wreckOf(force: Float): Double {
+        val world = World()
+        val debris = DebrisSystem(FRAME_BUFFER_WIDTH, FRAME_BUFFER_HEIGHT, 0f, Random(1))
+        val scars = ScarSystem()
+        val ground = Ground(top = 300f, bottom = 320f, dust = 0xFF806040.toInt())
+        world.addSystem(scars)
+        world.addSystem(debris)
+        val wreckage = Wreckage(world, debris, scars, Random(2), { false }) { ground }
+        val sheet = sheetOf(EnemySpecies.SCOUT)
+        val height = sheet.height / WOUND_ROWS.toFloat()
+        val imp = EntityFactory(world)
+            .createEnemy(300f, 150f, 32f, height, sheet, EnemySpecies.SCOUT)
+        wreckage.shatter(imp, Blow.toward(300f, 165f, 1f, 0f, force))
+        world.removeEntity(imp)
+        repeat(12) { world.update(TICK_INITIAL, null) }
+        graphics.clear(0xFF000000.toInt())
+        debris.draw(world, graphics)
+        val frame = game.capture()
+        val lit = frame.indices.filter { frame[it] and 0xFFFFFF != 0 }
+        assertTrue(lit.isNotEmpty(), "the imp did not come apart")
+        return lit.map { it % FRAME_BUFFER_WIDTH }.average()
+    }
+
+    @Test
+    fun `the harder the blow the further it carries the wreck`() {
+        val light = wreckOf(force = 1f)
+        val heavy = wreckOf(force = 2.5f)
+        val heaviest = wreckOf(force = 5f)
+
+        assertTrue(light > wreckOf(force = 0f), "a shot carried nothing with it")
+        assertTrue(heavy > light + 5, "$heavy is hardly past $light")
+        assertTrue(heaviest > heavy + 5, "$heaviest is hardly past $heavy")
+    }
+
     /** How many pixels of a beetle's green are on screen a moment after it is shot and killed. */
     private fun bloodShown(bleeds: Boolean): Int {
         val debris = DebrisSystem(FRAME_BUFFER_WIDTH, FRAME_BUFFER_HEIGHT, 0f, Random(1))
@@ -171,9 +207,10 @@ class AnatomyTest {
         world.addSystem(debris)
         val wreckage = Wreckage(world, debris, scars, Random(2), { bleeds }) { ground }
         val beetle = spawn(EnemySpecies.BEETLE)
-        wreckage.strike(beetle, 305f, 165f, 8f, 0f, 0xFF40E0FF.toInt(), heavy = true)
+        val blow = Blow.toward(305f, 165f, 1f, 0f, force = 1f)
+        wreckage.strike(beetle, blow, 0xFF40E0FF.toInt(), heavy = true)
         wreckage.tear(beetle)
-        wreckage.shatter(beetle, 8f, 0f)
+        wreckage.shatter(beetle, blow)
         world.removeEntity(beetle)
         repeat(10) { world.update(TICK_INITIAL, null) }
         assertTrue(debris.count > FEWEST_PARTS, "the beetle did not come apart")

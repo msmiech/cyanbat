@@ -12,6 +12,7 @@ import at.smiech.cyanbat.util.FROST_SECONDS_PER_LEVEL
 import at.smiech.cyanbat.util.MAX_CRITICAL_CHANCE
 import at.smiech.cyanbat.util.MAX_EXTRA_SHOTS
 import at.smiech.cyanbat.util.MAX_FLAT_DAMAGE_REDUCTION
+import at.smiech.cyanbat.util.LEAP_SHARE
 import at.smiech.cyanbat.util.MAX_FROST_LEVEL
 import at.smiech.cyanbat.util.MAX_HEALTH_REGEN_PER_SECOND
 import at.smiech.cyanbat.util.MAX_HIT_COOLDOWN_SECONDS
@@ -179,6 +180,10 @@ class PlayerLoadout(difficulty: Difficulty = Difficulty.HARD) {
     /** What the wake's shock takes off whatever it touches, a share of [shotDamage]; zero uncharged. */
     val wakeDamage: Int
         get() = ceil(shotDamage * WAKE_DAMAGE_FRACTION[wakeLevel]).toInt()
+
+    /** What the shock still takes off the second enemy it leaps to, a share of [wakeDamage]. */
+    val leapDamage: Int
+        get() = ceil(wakeDamage * LEAP_SHARE).toInt()
 
     /** How long a segment of the wake lasts, and so how far behind the bat it reaches. */
     val wakeSeconds: Float

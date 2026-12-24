@@ -9,7 +9,9 @@
 The bat's own colors, because it is the bat's. It is energy rather than a thing, so it is lit from
 inside rather than from the top left: a pale heart, cyan going deeper toward its edge, a bright rim
 where the glow is seen edge-on, and a see-through haze round it. No hard highlight and no outline -
-the white glint and the dark ring it once had made it read as a glass bauble.
+the white glint and the dark ring it once had made it read as a glass bauble. What makes it heavy is
+its far side: a crescent of deep blue along the bottom right, where the light has the most of it to
+get through, turns the disc into a ball with a bulk to it.
 
 The sphere stays put from frame to frame; what moves is the energy in it. Two arms of light curl
 from the heart out to the rim and turn a sixth of the way round each frame, clockwise - the way the
@@ -39,7 +41,7 @@ TAU = 2 * pi
 
 # The sphere's radius, in pixels at the base size. The haze is a pixel round it at every size, which
 # keeps it a clean ring: drawn out to a radius, it stuck out in single pixels.
-RADIUS = 4.7
+RADIUS = 5.1
 
 # How far out, as a share of the radius, each tone holds: the heart, frame by frame as it throbs,
 # and the glow round it. Past that is the body, out to a rim a pixel thick. Few bands, since more
@@ -47,9 +49,14 @@ RADIUS = 4.7
 HEARTS = (0.30, 0.36, 0.30, 0.22, 0.16, 0.22)
 GLOW = 0.42
 
+# The deep far side: every part of the body this far, as a share of the radius, from a point as far
+# up and to the left of the middle as DEEP_OFF, on each axis.
+DEEP_FROM = 0.86
+DEEP_OFF = 0.24
+
 # The arms of light: how many, how far round each curls from the heart to the rim (clockwise going
-# out, so they trail the way they turn), how wide each is in pixels, and the stretch of the radius
-# they are drawn along, between the heart and the rim.
+# out, so they trail the way they turn), how wide each is in pixels at the base size, and
+# the stretch of the radius they are drawn along, between the heart and the rim.
 ARMS = 2
 CURL = 2.6
 ARM_WIDTH = 1.5
@@ -62,14 +69,16 @@ ARMS_TO = 0.95
 SCALE_PER_LEVEL = 0.2
 MAX_SIZE_LEVEL = 3
 
-# h haze   r rim   c body   l glow and arms   w heart
+# h haze   r rim   c body   s the body's deep far side   l glow and arms   w heart
 # The haze, the rim and the body are see-through: the haze faintly, so it glows over the dark and
 # still rings the orb over the desert's pale noon; the sphere a little, so it is light rather than
-# glass. The body is a deeper cyan than the arms turning in it, so they read.
+# glass, and its deep side least of all, since that is its weight. The body is a deeper cyan than
+# the arms turning in it, so they read.
 PALETTE = {
     "h": (0, 150, 255, 84),
     "r": (90, 226, 255, 235),
-    "c": (0, 176, 236, 220),
+    "c": (0, 168, 236, 230),
+    "s": (0, 92, 188, 245),
     "l": (110, 236, 255, 255),
     "w": (196, 250, 255, 255),
 }
@@ -90,8 +99,8 @@ def on_arm(out, angle, turn, radius):
     for arm in range(ARMS):
         heading = turn + TAU * arm / ARMS + CURL * (out - ARMS_FROM)
         off = (angle - heading + pi) % TAU - pi
-        # Its width held in pixels, so it does not fan out toward the rim.
-        if abs(off) * out * radius <= ARM_WIDTH / 2:
+        # Its width held all the way out, so it does not fan out toward the rim.
+        if abs(off) * out * radius <= ARM_WIDTH * radius / RADIUS / 2:
             return True
     return False
 
@@ -119,7 +128,8 @@ def frame(index, level=0):
             elif out <= GLOW:
                 grid[y][x] = "l"
             elif away <= radius - 0.9:
-                grid[y][x] = "c"
+                deep = hypot(dx / radius + DEEP_OFF, dy / radius + DEEP_OFF) > DEEP_FROM
+                grid[y][x] = "s" if deep else "c"
             else:
                 grid[y][x] = "r"
     # The haze: every pixel touching the sphere, corners included.

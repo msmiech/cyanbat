@@ -126,7 +126,22 @@ their `glow` is kept low, since it lifts the black of a night sky.
 ## The wreckage
 
 What blows knock loose is there to give things weight, and is for the eye alone: `Wreckage` reads
-the run and never changes it, so a stage plays the same with all of it left out. Keep it so.
+the run and never changes it, so a stage plays the same with all of it left out. Keep it so. What a
+heavy blow does change, bouncing an enemy back, is not part of it; see How hard a blow lands in
+[run.md](run.md).
+
+- Everything a blow knocks loose goes the way the blow went, as far as its force carries it: chips
+  out of the far side, the parts of what it kills, the blood, the fire and the smoke. A piece's own
+  scatter is added to that, so a plain shot's wreck still opens out and a heavy shot's is swept off
+  in a cone. A blast nothing flew into (`Blow.NONE`) goes evenly round.
+- An orb's tail and the ice on the frozen are painted once into pictures and kept
+  (`OrbitSystem.Tails`, one for each of 128 ways round the ring; `FrostSystem.paintIce`), then
+  blitted. Drawn each frame out of ovals the tails alone took a third of the frame on Android, where
+  every oval is a path of its own to the render thread, which the UI thread's time does not show.
+  What picks a kept picture is in whole pixels: a box's width is its right less its left, a hair
+  different wherever it is, and picked by that the tails were painted anew every frame.
+- A heavy shot sheds sparks as it flies (`Wreckage.shed`), the frost beam flakes along its line
+  (`snow`), and a thaw chips of ice (`thaw`).
 
 - `DebrisSystem` flies the pieces: chips, tumbling rubble, dust, sparks, drops, and pieces cut from
   the sprite itself. They fall by their `DebrisMatter`, bounce, come to rest on the stage's `Ground`
@@ -149,8 +164,9 @@ the run and never changes it, so a stage plays the same with all of it left out.
   which lights them with the rest. What glows - sparks, coals, a heavy blast's ring
   (`ShockwaveSystem`) - is drawn over it.
 - A blow knocks what is drawn of a creature back (`TransformComponent.knock`), through the same
-  offset that draws it between ticks. Its box never moves, so the next shot hits where it would
-  have.
+  offset that draws it between ticks, further the harder it lands. Its box never moves by it, so
+  the next shot hits where it would have; only `RecoilSystem` moves the box, for a heavy blow. The
+  gun's kick is a knock as well, on the bat.
 - `CameraShake` jolts the picture by whole frame pixels, five at the most, through
   `Graphics.drawShifted`, which draws the run a second time, unmoved, in the few columns and rows
   the shift leaves bare. The HUD is outside it. Blows do not add up past the hardest of them.

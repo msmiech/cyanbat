@@ -251,10 +251,10 @@
     <string name="power_up_guardian_orb_description">An orb circles you, striking enemies</string>
     <string name="power_up_guardian_orb_held">One more orb joins the circle</string>
     <string name="power_up_charged_trail">Charged Trail</string>
-    <string name="power_up_charged_trail_description">A longer trail that shocks enemies</string>
+    <string name="power_up_charged_trail_description">Longer trail, its shock leaps to a second enemy</string>
     <string name="power_up_charged_trail_held">Longer trail, stronger shocks</string>
     <string name="power_up_frost_beam">Frost Beam</string>
-    <string name="power_up_frost_beam_description">A beam freezes a line of enemies</string>
+    <string name="power_up_frost_beam_description">A beam freezes a line of enemies and makes them brittle</string>
     <string name="power_up_frost_beam_held">Fires more often, freezes for longer</string>
 
     <!-- The achievements: the menu's button and screen, and the notice a run shows as one is earned. -->

@@ -9,6 +9,7 @@ import at.smiech.cyanbat.data.TouchSteering
 import at.smiech.cyanbat.ecs.AtmosphereSystem
 import at.smiech.cyanbat.ecs.BackgroundScrollingSystem
 import at.smiech.cyanbat.ecs.BossPartComponent
+import at.smiech.cyanbat.ecs.ChargedWakeSystem
 import at.smiech.cyanbat.ecs.ColorwayComponent
 import at.smiech.cyanbat.ecs.ContactCooldownComponent
 import at.smiech.cyanbat.ecs.ContactWeapon
@@ -16,16 +17,20 @@ import at.smiech.cyanbat.ecs.ContactWeaponComponent
 import at.smiech.cyanbat.ecs.EliteComponent
 import at.smiech.cyanbat.ecs.EmberSystem
 import at.smiech.cyanbat.ecs.EndlessScenerySystem
+import at.smiech.cyanbat.ecs.FrostBeamComponent
 import at.smiech.cyanbat.ecs.FrostBeamSystem
 import at.smiech.cyanbat.ecs.FrostSystem
 import at.smiech.cyanbat.ecs.GunComponent
 import at.smiech.cyanbat.ecs.InvulnerabilitySystem
 import at.smiech.cyanbat.ecs.OrbComponent
 import at.smiech.cyanbat.ecs.OrbitSystem
+import at.smiech.cyanbat.ecs.RecoilSystem
 import at.smiech.cyanbat.ecs.ShotPattern
 import at.smiech.cyanbat.ecs.SkySystem
 import at.smiech.cyanbat.ecs.Volley
+import at.smiech.cyanbat.ecs.WakeArcComponent
 import at.smiech.cyanbat.ecs.WeatherSystem
+import at.smiech.cyanbat.ecs.WeightComponent
 import at.smiech.cyanbat.music.MusicDirector
 import at.smiech.cyanbat.progress.PlayerLoadout
 import at.smiech.cyanbat.progress.PlayerProgress
@@ -92,6 +97,7 @@ import at.smiech.cyanbat.resources.stage_complete_title
 import at.smiech.cyanbat.resources.stage_highscore
 import at.smiech.cyanbat.scenery.Day
 import at.smiech.cyanbat.scenery.EndlessScenery
+import at.smiech.cyanbat.service.Blow
 import at.smiech.cyanbat.service.BossKind
 import at.smiech.cyanbat.service.EndlessCourse
 import at.smiech.cyanbat.service.EnemyGenerator
@@ -108,6 +114,8 @@ import at.smiech.cyanbat.util.BAT_DEATH_FRAME_COUNT
 import at.smiech.cyanbat.util.BAT_DEATH_FRAME_SECONDS
 import at.smiech.cyanbat.util.BAT_FRAME_WIDTH
 import at.smiech.cyanbat.util.BAT_LIGHT_FADE_SECONDS
+import at.smiech.cyanbat.util.BLOW_RING_REACH
+import at.smiech.cyanbat.util.BLOW_RING_SECONDS
 import at.smiech.cyanbat.util.BOSS_AFTERSHOCK_FALLOFF
 import at.smiech.cyanbat.util.BOSS_AFTERSHOCK_SCALE
 import at.smiech.cyanbat.util.BOSS_AFTERSHOCK_SECONDS
@@ -118,28 +126,35 @@ import at.smiech.cyanbat.util.BURST_DRIFT
 import at.smiech.cyanbat.util.CACO_IMP_EMBER_RING_COUNT
 import at.smiech.cyanbat.util.CACO_IMP_EMBER_RING_SHARE
 import at.smiech.cyanbat.util.CACO_IMP_EMBER_RING_SPEED
-import at.smiech.cyanbat.util.CRITICAL_KNOCK
 import at.smiech.cyanbat.util.DAMAGE_PER_HIT
 import at.smiech.cyanbat.util.DEATH_GRAVITY
 import at.smiech.cyanbat.util.DEATH_PUFF_INTERVAL_SECONDS
 import at.smiech.cyanbat.util.DEATH_PUFF_SCALE
 import at.smiech.cyanbat.util.DEATH_SPIN_DEGREES_PER_SECOND
 import at.smiech.cyanbat.util.DEATH_TERMINAL_VELOCITY
+import at.smiech.cyanbat.util.ELITE_RECOIL
 import at.smiech.cyanbat.util.ENCORE_GRACE_SECONDS
 import at.smiech.cyanbat.util.ENDLESS_DUSK_LIGHT_REACH
 import at.smiech.cyanbat.util.ENDLESS_ROUND_BREAK_SECONDS
+import at.smiech.cyanbat.util.FROST_BRITTLE
 import at.smiech.cyanbat.util.FROST_FLASH_RADIUS
 import at.smiech.cyanbat.util.FROST_FLASH_SECONDS
 import at.smiech.cyanbat.util.FROST_LIGHT_COLOR
+import at.smiech.cyanbat.util.FROST_NUMBER_COLOR
+import at.smiech.cyanbat.util.FROZEN_RECOIL
 import at.smiech.cyanbat.util.GLOW_BY_DAY
 import at.smiech.cyanbat.util.GLOW_BY_NIGHT
+import at.smiech.cyanbat.util.GUN_KICK_PIXELS
 import at.smiech.cyanbat.util.HIT_FLASH_COLOR
 import at.smiech.cyanbat.util.HIT_FLASH_SECONDS
 import at.smiech.cyanbat.util.HIT_VIBRATION_MILLIS
 import at.smiech.cyanbat.util.IMPACT_LEAD
 import at.smiech.cyanbat.util.KNOCK_PIXELS
+import at.smiech.cyanbat.util.LEAP_REACH
+import at.smiech.cyanbat.util.LEAST_KNOCK
 import at.smiech.cyanbat.util.LETTERBOX_HEIGHT
 import at.smiech.cyanbat.util.LETTERBOX_SECONDS
+import at.smiech.cyanbat.util.MOST_KNOCK
 import at.smiech.cyanbat.util.MUZZLE_FLASH_BLOOM
 import at.smiech.cyanbat.util.MUZZLE_FLASH_RADIUS
 import at.smiech.cyanbat.util.MUZZLE_FLASH_SECONDS
@@ -164,17 +179,21 @@ import at.smiech.cyanbat.util.QUIT_BUTTON_HEIGHT
 import at.smiech.cyanbat.util.QUIT_BUTTON_SLOP
 import at.smiech.cyanbat.util.QUIT_BUTTON_TOP
 import at.smiech.cyanbat.util.QUIT_BUTTON_WIDTH
+import at.smiech.cyanbat.util.RECOIL_FROM
+import at.smiech.cyanbat.util.RECOIL_MOST
 import at.smiech.cyanbat.util.RESUME_ARMING_SECONDS
 import at.smiech.cyanbat.util.REVIVE_HEALTH_FRACTION
 import at.smiech.cyanbat.util.SHAKE_AFTERSHOCK
 import at.smiech.cyanbat.util.SHAKE_BAT_HIT
 import at.smiech.cyanbat.util.SHAKE_BOSS_FALLS
 import at.smiech.cyanbat.util.SHAKE_KILL
+import at.smiech.cyanbat.util.SHAKE_KILL_PER_FORCE
 import at.smiech.cyanbat.util.SHAKE_ROCK
 import at.smiech.cyanbat.util.SHOCKWAVE_REACH
 import at.smiech.cyanbat.util.SHOCKWAVE_SECONDS
 import at.smiech.cyanbat.util.SHOT_BODY_COLORS
 import at.smiech.cyanbat.util.SHOT_FRAME_WIDTH
+import at.smiech.cyanbat.util.SHOT_SPEED
 import at.smiech.cyanbat.util.STAGE_COMPLETE_ARMING_SECONDS
 import at.smiech.cyanbat.util.STAGE_COMPLETE_DELAY_SECONDS
 import at.smiech.cyanbat.util.STAGE_TIMER_FONT_SIZE
@@ -190,6 +209,7 @@ import at.smiech.cyanbat.util.TRAIL_SEGMENT_WIDTH_FRACTION
 import at.smiech.cyanbat.util.VENOM_FLASH_COLOR
 import at.smiech.cyanbat.util.VENOM_FLASH_SECONDS
 import at.smiech.cyanbat.util.VICTORY_FANFARE_DELAY_SECONDS
+import at.smiech.cyanbat.util.WAKE_FORCE
 import at.smiech.cyanbat.util.WAKE_HARMLESS_FROM
 import at.smiech.cyanbat.util.WAKE_REHIT_SECONDS
 import at.smiech.cyanbat.util.WAVE_BANNER_SECONDS
@@ -267,6 +287,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import kotlin.math.atan2
+import kotlin.math.ceil
 import kotlin.math.hypot
 import kotlin.math.pow
 import kotlin.math.roundToInt
@@ -633,6 +654,9 @@ class GameScreen(
     /** The collision pass, kept to ask partway through it what else it meets; see [hasAlreadyStruck]. */
     private val collisions = CollisionSystem { id1, id2 -> handleCollision(id1, id2) }
 
+    /** Holds the frozen, kept for the ice it draws on them. */
+    private val frost = FrostSystem(onLeave = ::onLeftFrame) { id -> thaw(id) }
+
     /** The frost beam, armed by the loadout; see [applyLoadout]. */
     private val frostBeam = FrostBeamSystem(
         game.frameBufferWidth,
@@ -642,7 +666,7 @@ class GameScreen(
         // the interlude between two bosses, which is a cutscene.
         origin = { if (stageComplete || interlude != null) null else batRect() },
         canFreeze = ::canFreeze,
-        onFire = { frozen, _ -> frostBeamFired(frozen) },
+        onFire = ::frostBeamFired,
     )
 
     /** Set by the player, and by the host backgrounding the app. Cleared only by the player. */
@@ -759,7 +783,10 @@ class GameScreen(
         world.addSystem(EmberSystem { emberId -> burstEmber(emberId) })
         // After the movement, which a frozen enemy's pace holds still, so drifting with the scenery
         // is all it does; and before the weapons, which its pace holds too.
-        world.addSystem(FrostSystem(onLeave = ::onLeftFrame) { id -> thaw(id) })
+        world.addSystem(frost)
+        // Straight after what else moves an enemy, frozen or not, so it is met where a heavy blow
+        // has bounced it to.
+        world.addSystem(RecoilSystem(game.frameBufferWidth, game.frameBufferHeight))
         // After the bat has moved, so the ring circles where it is now, and before the collisions,
         // so an orb hits what it is drawn over.
         world.addSystem(orbit)
@@ -817,6 +844,8 @@ class GameScreen(
         // halos too, and lies under every effect after it. In daylight the two passes draw what
         // one would.
         world.addSystem(RenderSystem(layers = SPRITE_LAYERS_FROM until LIGHTS_FROM))
+        // The ice on the frozen, over them and under the marks of what strikes it.
+        world.addSystem(frost.ice)
         // Straight over what they mark, and the rubble over both. Under the dark with them, so a
         // blast lights what it throws.
         world.addSystem(scars)
@@ -831,6 +860,8 @@ class GameScreen(
             lighting = dark
             world.addSystem(dark)
         }
+        // Over the dark, being light, and under the orbs they stream off.
+        world.addSystem(orbit.tails)
         world.addSystem(RenderSystem(layers = LIGHTS_FROM..Int.MAX_VALUE))
         // Over the lights' own sprites, which burn brighter for it, and with them what else gives
         // off light: the sparks, and the ring off a heavy blast.
@@ -848,6 +879,7 @@ class GameScreen(
         // damage numbers stay legible over it; the arcs go over the wake and under the bar, which
         // no effect may hide.
         world.addSystem(TrailSystem { emitterId -> shedTrail(emitterId) })
+        world.addSystem(ChargedWakeSystem { loadout.wakeLevel })
         // Over the wake, and in the cave over the dark, since a beam is light. Its update needs
         // only where things are, so it can fire from here.
         world.addSystem(frostBeam)
@@ -926,7 +958,28 @@ class GameScreen(
      */
     private fun settle(tick: Float) {
         wreckage.update(tick)
+        shedFromHeavyShots()
         shake.update(tick)
+    }
+
+    /** Sparks off the bat's shots that Heavy Rounds has made heavy; see [Wreckage.shed]. */
+    private fun shedFromHeavyShots() {
+        if (loadout.shotSizeLevel == 0) return
+        for (id in world.query(WeightComponent::class, VelocityComponent::class)) {
+            if (collisionGroupOf(id) != CollisionGroup.PLAYER_PROJECTILE) continue
+            val rect = world.getComponent(id, TransformComponent::class)?.rect ?: continue
+            val weight = world.getComponent(id, WeightComponent::class)?.weight ?: continue
+            val velocity = world.getComponent(id, VelocityComponent::class)?.velocity ?: continue
+            val speed = hypot(velocity.x, velocity.y)
+            if (speed <= 0f) continue
+            wreckage.shed(
+                rect,
+                velocity.x / speed,
+                velocity.y / speed,
+                weight,
+                SHOT_BODY_COLORS[PLAYER_SHOT_VARIANT]
+            )
+        }
     }
 
     /**
@@ -999,6 +1052,8 @@ class GameScreen(
             leaveFrom(shotId, transform)
         }
         flashMuzzle(if (isPlayer) x else x + width, transform.rect.centerY, variant)
+        // A heavier gun kicks: only the picture, as the bat's own fire must not spoil a dodge.
+        if (size > 0) transform.knock(-GUN_KICK_PIXELS * (size + 1), 0f)
 
         // Once per volley, not per shot: a fan is one pull of the trigger. Enemy guns have a
         // darker, quieter voice, so the player's own gun is still the one they hear.
@@ -1296,13 +1351,52 @@ class GameScreen(
         val (amount, rehitSeconds) = when (weapon) {
             ContactWeapon.ORB -> loadout.orbDamage to loadout.orbRehitSeconds
             ContactWeapon.WAKE -> loadout.wakeDamage to WAKE_REHIT_SECONDS
+            // Lands as it is made, on what it was made for; see [leapFrom].
+            ContactWeapon.LEAP -> return
         }
         val cooldown = world.getComponent(target, ContactCooldownComponent::class)
             ?: ContactCooldownComponent().also { world.addComponent(target, it) }
         if (!cooldown.take(weapon, contactClock, rehitSeconds)) return
 
         if (damage(enemyId, amount, dealtBy = weaponId)) registerKill(enemyId, bossId)
+        if (weapon == ContactWeapon.WAKE) leapFrom(enemyId)
     }
+
+    /**
+     * The wake's shock leaping on from [struckId] to the nearest other enemy in reach and in sight,
+     * for less, and no further. Never to a boss: its fight is tuned to what reaches it, and a boss
+     * with a body would be in reach of nearly everything.
+     */
+    private fun leapFrom(struckId: EntityId) {
+        val from = world.getComponent(struckId, TransformComponent::class)?.rect ?: return
+        var nearest: EntityId? = null
+        var reach = LEAP_REACH
+        for (id in world.query(CollisionComponent::class)) {
+            if (id == struckId || !canLeapTo(id)) continue
+            val rect = world.getComponent(id, TransformComponent::class)?.rect ?: continue
+            val away = hypot(rect.centerX - from.centerX, rect.centerY - from.centerY)
+            if (away > reach || !inSight(rect)) continue
+            reach = away
+            nearest = id
+        }
+        val target = nearest ?: return
+        val cooldown = world.getComponent(target, ContactCooldownComponent::class)
+            ?: ContactCooldownComponent().also { world.addComponent(target, it) }
+        cooldown.take(ContactWeapon.LEAP, contactClock, WAKE_REHIT_SECONDS)
+
+        val leap = factory.createLeap(from.centerX, from.centerY)
+        val bossId = enmGen.bossId
+        if (damage(target, loadout.leapDamage, dealtBy = leap)) registerKill(target, bossId)
+        world.removeEntity(leap)
+    }
+
+    /** Whether the wake's shock may leap to [id]: a living enemy, no boss, not just leapt to. */
+    private fun canLeapTo(id: EntityId): Boolean =
+        collisionGroupOf(id) == CollisionGroup.ENEMY &&
+                id != enmGen.bossId && !isBossPart(id) &&
+                world.getComponent(id, HealthComponent::class)?.alive == true &&
+                world.getComponent(id, ContactCooldownComponent::class)
+                    ?.ready(ContactWeapon.LEAP, contactClock) != false
 
     /**
      * Whether a segment of the charged wake still shocks: not once it has faded past
@@ -1447,12 +1541,16 @@ class GameScreen(
             return false
         }
 
-        val dealt = applyDamage(target, landing)
+        val brittle = isBatsWeapon(dealtBy) && FrostSystem.isFrozen(world, id)
+        val dealt = applyDamage(
+            target,
+            if (brittle) ceil(landing * FROST_BRITTLE).toInt() else landing
+        )
         // Shown where it landed, on whichever part of a body that was.
         if (dealt > 0) showBlow(id, dealtBy, landed = true)
         if (dealt > 0 && collisionGroupOf(id) == CollisionGroup.ENEMY) {
             // Read off the blow, not the amount, which a heavily upgraded ordinary shot can match.
-            showDamageText(id, dealt, critical = isCritical(dealtBy))
+            showDamageText(id, dealt, critical = isCritical(dealtBy), brittle)
             lightUp(id)
             // A blow knocks off whatever the weather has left on it.
             weather?.shake(world, id)
@@ -1478,25 +1576,18 @@ class GameScreen(
      */
     private fun showBlow(id: EntityId, dealtBy: EntityId, landed: Boolean) {
         val transform = world.getComponent(id, TransformComponent::class) ?: return
-        val blow = world.getComponent(dealtBy, TransformComponent::class)?.rect ?: return
         val rect = transform.rect
-        val group = collisionGroupOf(dealtBy)
-        val shot = group == CollisionGroup.PLAYER_PROJECTILE ||
-                group == CollisionGroup.ENEMY_PROJECTILE
-        // A shot lands with its nose, on its heading; anything else where the two of them meet.
-        val velocity =
-            world.getComponent(dealtBy, VelocityComponent::class)?.velocity ?: Vector2.Zero
-        val speed = hypot(velocity.x, velocity.y)
-        val lead = if (shot && speed > 0f) IMPACT_LEAD / speed else 0f
-        val x = blow.centerX + velocity.x * lead
-        val y = blow.centerY + velocity.y * lead
-        val dirX = if (shot) velocity.x else rect.centerX - blow.centerX
-        val dirY = if (shot) velocity.y else rect.centerY - blow.centerY
+        val blow = blowOf(dealtBy, rect)
         val heavy = isCritical(dealtBy)
 
         when (collisionGroupOf(id)) {
             CollisionGroup.PLAYER -> {
-                wreckage.ruffle(id, (x + rect.centerX) / 2f, (y + rect.centerY) / 2f, heavy = !shot)
+                wreckage.ruffle(
+                    id,
+                    (blow.x + rect.centerX) / 2f,
+                    (blow.y + rect.centerY) / 2f,
+                    heavy = collisionGroupOf(dealtBy) != CollisionGroup.ENEMY_PROJECTILE
+                )
                 shake.jolt(SHAKE_BAT_HIT)
             }
 
@@ -1505,24 +1596,117 @@ class GameScreen(
                     ?: PLAYER_SHOT_VARIANT
                 wreckage.strike(
                     id,
-                    x,
-                    y,
-                    dirX,
-                    dirY,
+                    blow,
                     SHOT_BODY_COLORS[variant],
                     heavy,
-                    marks = landed
+                    marks = landed,
+                    frozen = FrostSystem.isFrozen(world, id)
                 )
+                showWeapon(dealtBy, blow, rect)
             }
 
             else -> return
         }
-        val length = hypot(dirX, dirY)
         // A rock gives chips and no ground.
-        if (!landed || length <= 0f || collisionGroupOf(id) == CollisionGroup.OBSTACLE) return
+        if (!landed || collisionGroupOf(id) == CollisionGroup.OBSTACLE) return
         val weight = if (isBossPart(id) || id == enmGen.bossId) BOSS_KNOCK_PIXELS else KNOCK_PIXELS
-        val knock = weight * (if (heavy) CRITICAL_KNOCK else 1f) / length
-        transform.knock(dirX * knock, dirY * knock)
+        val knock = weight * blow.force.coerceIn(LEAST_KNOCK, MOST_KNOCK)
+        transform.knock(blow.alongX * knock, blow.alongY * knock)
+        bounceBack(id, dealtBy, blow)
+    }
+
+    /**
+     * The blow [dealtBy] lands on something standing in [struck]. A shot lands with its nose, on
+     * its heading, and an orb with its rim, the way the ring swings it, each as hard as its weight
+     * and its speed make it. Anything else pushes away from where the two of them meet: the wake
+     * with hardly anything, a body by how fast it was flying.
+     */
+    private fun blowOf(dealtBy: EntityId, struck: Rect): Blow {
+        val rect = world.getComponent(dealtBy, TransformComponent::class)?.rect ?: return Blow.NONE
+        val velocity =
+            world.getComponent(dealtBy, VelocityComponent::class)?.velocity ?: Vector2.Zero
+        val speed = hypot(velocity.x, velocity.y)
+        val weight = world.getComponent(dealtBy, WeightComponent::class)?.weight ?: 1f
+        val awayX = struck.centerX - rect.centerX
+        val awayY = struck.centerY - rect.centerY
+        val group = collisionGroupOf(dealtBy)
+        if (group == CollisionGroup.PLAYER_PROJECTILE || group == CollisionGroup.ENEMY_PROJECTILE) {
+            val lead = if (speed > 0f) IMPACT_LEAD / speed else 0f
+            return Blow.of(
+                rect.centerX + velocity.x * lead,
+                rect.centerY + velocity.y * lead,
+                velocity.x,
+                velocity.y,
+                weight
+            )
+        }
+        val orb = world.getComponent(dealtBy, OrbComponent::class)
+        if (orb != null) {
+            val away = hypot(awayX, awayY).coerceAtLeast(1f)
+            val rim = minOf(rect.width / 2f, away)
+            return Blow.of(
+                rect.centerX + awayX / away * rim,
+                rect.centerY + awayY / away * rim,
+                orb.velocityX,
+                orb.velocityY,
+                weight
+            )
+        }
+        val force = if (group == CollisionGroup.PLAYER_CONTACT) WAKE_FORCE
+        else (speed / SHOT_SPEED).coerceIn(LEAST_BODY_FORCE, MOST_BODY_FORCE)
+        return Blow.toward(rect.centerX, rect.centerY, awayX, awayY, force)
+    }
+
+    /**
+     * What the weapon itself shows where it lands, over what it knocks loose: an orb the flare of a
+     * hit, which a shot leaves as it is spent, and the wake a bolt leaping into [struck],
+     * or on to it from the one before. Whatever lands hard enough to bounce something leaves a ring
+     * of pressure as well.
+     */
+    private fun showWeapon(dealtBy: EntityId, blow: Blow, struck: Rect) {
+        when (world.getComponent(dealtBy, ContactWeaponComponent::class)?.weapon) {
+            ContactWeapon.ORB -> factory.createImpact(
+                blow.x, blow.y, env.assets.graphics.impact, PLAYER_SHOT_VARIANT, isPlayer = true
+            )
+
+            ContactWeapon.WAKE, ContactWeapon.LEAP -> world.addComponent(
+                world.createEntity(),
+                WakeArcComponent(blow.x, blow.y, struck.centerX, struck.centerY)
+            )
+
+            null -> {}
+        }
+        if (isBatsWeapon(dealtBy) && blow.force > RECOIL_FROM) {
+            factory.createShockwave(
+                blow.x,
+                blow.y,
+                BLOW_RING_REACH * blow.force,
+                BLOW_RING_SECONDS,
+                SHOT_BODY_COLORS[PLAYER_SHOT_VARIANT]
+            )
+        }
+    }
+
+    /**
+     * Bounces [id] back off a heavy blow of the bat's, really moved; see [RecoilSystem]. Ordinary
+     * enemies and, half as far, elites: a boss is too big, and its brain flies it to the pixel.
+     */
+    private fun bounceBack(id: EntityId, dealtBy: EntityId, blow: Blow) {
+        if (!isBatsWeapon(dealtBy) || !world.hasComponent(id, PaceComponent::class)) return
+        if (id == enmGen.bossId || isBossPart(id)) return
+        val gives = when {
+            world.hasComponent(id, EliteComponent::class) -> ELITE_RECOIL
+            FrostSystem.isFrozen(world, id) -> FROZEN_RECOIL
+            else -> 1f
+        }
+        RecoilSystem.push(
+            world,
+            id,
+            blow.alongX,
+            blow.alongY,
+            RecoilSystem.distanceOf(blow.force) * gives,
+            RECOIL_MOST * gives
+        )
     }
 
     /** Whether [id] belongs to a boss with a body, its head included; see [BossPartComponent]. */
@@ -1592,14 +1776,13 @@ class GameScreen(
     }
 
     /**
-     * [id], gone off in [rect], thrown about in pieces, and the picture jolted by it: a little for
-     * an ordinary kill, more for an elite, which goes with a ring of pressure. A frozen one goes to
-     * ice.
+     * [id], gone off in [rect], thrown about in pieces the way it was struck, and the picture
+     * jolted by it: a little for an ordinary kill, more for a heavy blow's, and for an elite, which
+     * goes with a ring of pressure. A frozen one goes to ice.
      */
     private fun breakUp(id: EntityId, rect: Rect, brokenBy: EntityId?) {
-        val flying = brokenBy?.let { world.getComponent(it, VelocityComponent::class) }?.velocity
-            ?: Vector2.Zero
-        wreckage.shatter(id, flying.x, flying.y, frozen = FrostSystem.isFrozen(world, id))
+        val blow = brokenBy?.let { blowOf(it, rect) } ?: Blow.NONE
+        wreckage.shatter(id, blow, frozen = FrostSystem.isFrozen(world, id))
         val elite = world.hasComponent(id, EliteComponent::class)
         if (elite) {
             factory.createShockwave(
@@ -1612,7 +1795,8 @@ class GameScreen(
         shake.jolt(
             when {
                 elite || collisionGroupOf(id) == CollisionGroup.OBSTACLE -> SHAKE_ROCK
-                else -> SHAKE_KILL
+                else -> (SHAKE_KILL + (blow.force - 1f).coerceAtLeast(0f) * SHAKE_KILL_PER_FORCE)
+                    .coerceAtMost(SHAKE_ROCK)
             }
         )
     }
@@ -1893,7 +2077,7 @@ class GameScreen(
                     rect.height / blast.height * BODY_BLAST_SCALE
                 )
                 // Fewer pieces each, for a body of a dozen going up at once.
-                wreckage.shatter(part, 0f, 0f, share = BODY_WRECK_SHARE)
+                wreckage.shatter(part, Blow.NONE, share = BODY_WRECK_SHARE)
                 wreck += rect
             }
             world.removeEntity(part)
@@ -2113,12 +2297,22 @@ class GameScreen(
      */
     private fun thaw(id: EntityId) {
         slowWounded(id, world.getComponent(id, WoundComponent::class)?.row ?: 0)
+        wreckage.thaw(id)
     }
 
-    /** Puts the number at the enemy's leading edge, which is the side the bat's shots arrive from. */
-    private fun showDamageText(enemyId: EntityId, damage: Int, critical: Boolean) {
+    /**
+     * Puts the number at the enemy's leading edge, which is the side the bat's shots arrive from.
+     * Off a [brittle] one it is the ice's color, to show why it is bigger; a critical stays red.
+     */
+    private fun showDamageText(
+        enemyId: EntityId,
+        damage: Int,
+        critical: Boolean,
+        brittle: Boolean,
+    ) {
         val rect = world.getComponent(enemyId, TransformComponent::class)?.rect ?: return
-        factory.createDamageText(rect.left, rect.centerY, damage, critical)
+        val color = if (brittle && !critical) FROST_NUMBER_COLOR else null
+        factory.createDamageText(rect.left, rect.centerY, damage, critical, color)
     }
 
     /** Starts the run's score from zero and reads the stage's highscore. */
@@ -2455,11 +2649,13 @@ class GameScreen(
                 !world.hasComponent(id, EliteComponent::class)
 
     /**
-     * A frost beam going off is heard, and in the dark it flashes its cold light on everything it
-     * froze, as a shot does where it lands, so the player sees what it caught.
+     * A frost beam going off is heard, and shakes frost out of the air along [beam]; and in the
+     * dark it flashes its cold light on everything it froze, as a shot does where it lands, so the
+     * player sees what it caught.
      */
-    private fun frostBeamFired(frozen: List<EntityId>) {
+    private fun frostBeamFired(frozen: List<EntityId>, beam: FrostBeamComponent) {
         sounds.play(SoundEffect.FROST_BEAM)
+        wreckage.snow(beam.fromX, beam.fromY, beam.toX, beam.toY)
         if (!lit) return
         for (id in frozen) {
             val rect = world.getComponent(id, TransformComponent::class)?.rect ?: continue
@@ -3458,6 +3654,10 @@ class GameScreen(
 
         /** How many sizes a light goes through as a dusk falls or a dawn lifts. */
         const val REACH_STEPS = 12f
+
+        /** The least and most a body flown into something counts for, as a [Blow]'s force. */
+        const val LEAST_BODY_FORCE = 0.5f
+        const val MOST_BODY_FORCE = 2f
 
         /** The fire of lesser blasts, of an ordinary creature's; see [Wreckage.fire]. */
         const val EMBER_FIRE = 0.6f

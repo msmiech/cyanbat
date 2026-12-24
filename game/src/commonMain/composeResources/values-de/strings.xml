@@ -204,10 +204,10 @@
     <string name="power_up_guardian_orb_description">Eine Kugel umkreist dich und trifft Gegner</string>
     <string name="power_up_guardian_orb_held">Eine weitere Kugel kreist mit</string>
     <string name="power_up_charged_trail">Geladene Spur</string>
-    <string name="power_up_charged_trail_description">Eine längere Spur, die Gegner schockt</string>
+    <string name="power_up_charged_trail_description">Längere Spur, ihr Schock springt auf einen zweiten Gegner über</string>
     <string name="power_up_charged_trail_held">Längere Spur, stärkere Schocks</string>
     <string name="power_up_frost_beam">Froststrahl</string>
-    <string name="power_up_frost_beam_description">Ein Strahl friert eine Reihe Gegner ein</string>
+    <string name="power_up_frost_beam_description">Ein Strahl friert eine Reihe Gegner ein und macht sie spröde</string>
     <string name="power_up_frost_beam_held">Feuert öfter, friert länger ein</string>
 
     <string name="button_achievements">Erfolge</string>

@@ -19,7 +19,9 @@ import at.smiech.engine.ecs.TransformComponent
 import at.smiech.engine.ecs.World
 import at.smiech.engine.math.Rect
 import kotlin.math.abs
+import kotlin.math.hypot
 import kotlin.math.roundToInt
+import kotlin.math.sin
 import kotlin.random.Random
 
 /**
@@ -156,37 +158,112 @@ class FrostBeamSystem(
     }
 
     /**
-     * A white core with a glow either side and a deep blue edge outside that: five lines a pixel
-     * apart across the beam, side by side on the grid without overlapping.
+     * It lands at its full width and collapses to a thread: a white core in a pale glow, edged in
+     * deep blue. Two strands of frost coil about it, opening out as it goes, and crystals stand off
+     * it where the air itself has frozen, growing as the light drains out of it.
      */
     private fun drawBeam(graphics: Graphics, beam: FrostBeamComponent, strength: Float) {
-        val x0 = beam.fromX.roundToInt()
-        val y0 = beam.fromY.roundToInt()
-        val x1 = beam.toX.roundToInt()
-        val y1 = beam.toY.roundToInt()
-        // A steep beam is one pixel per row, so its lines are offset horizontally; a shallow one is
-        // one pixel per column, so they are offset vertically.
-        val steep = abs(y1 - y0) > abs(x1 - x0)
-        for (band in BANDS) {
-            val dx = if (steep) band.offset else 0
-            val dy = if (steep) 0 else band.offset
+        val dx = beam.toX - beam.fromX
+        val dy = beam.toY - beam.fromY
+        val length = hypot(dx, dy)
+        if (length < 1f) return
+        val alongX = dx / length
+        val alongY = dy / length
+        val gone = 1f - strength
+        drawBands(graphics, beam, strength, abs(dy) > abs(dx))
+
+        val coil = COIL_FROM + COIL_OPENS * gone
+        val color = EngineColors.scaleAlpha(FROST_BEAM_GLOW_COLOR, 0.8f * strength)
+        for (strand in -1..1 step 2) {
+            var px = beam.fromX
+            var py = beam.fromY
+            var at = 0f
+            var step = 0
+            while (at < length) {
+                at = (at + COIL_STEP).coerceAtMost(length)
+                val off = strand * coil * sin(at * COIL_TURNS + gone * COIL_RUNS)
+                val x = beam.fromX + alongX * at - alongY * off
+                val y = beam.fromY + alongY * at + alongX * off
+                // Broken up, as frost is, and at half the lines to draw.
+                if (step++ % 2 == 0) graphics.drawLine(
+                    px.roundToInt(), py.roundToInt(), x.roundToInt(), y.roundToInt(), color
+                )
+                px = x
+                py = y
+            }
+        }
+
+        // Held to the end and let go, so the ice is still there a moment after the light is not.
+        val ice = EngineColors.scaleAlpha(FROST_BEAM_CORE_COLOR, minOf(1f, strength * 2f))
+        var at = CRYSTALS_APART / 2f
+        var crystal = 0
+        while (at < length) {
+            val side = if (crystal % 2 == 0) 1f else -1f
+            // Never two alike in a row, and the same ones every time.
+            val tall = (3f + (crystal * 5 % 7)) * minOf(1f, 0.4f + gone * 1.6f)
+            val x = beam.fromX + alongX * at
+            val y = beam.fromY + alongY * at
             graphics.drawLine(
-                x0 + dx, y0 + dy, x1 + dx, y1 + dy,
-                EngineColors.scaleAlpha(band.color, band.alpha * strength),
+                x.roundToInt(),
+                y.roundToInt(),
+                (x - alongY * side * tall + alongX * tall * 0.6f).roundToInt(),
+                (y + alongX * side * tall + alongY * tall * 0.6f).roundToInt(),
+                ice,
+            )
+            at += CRYSTALS_APART
+            crystal++
+        }
+
+        // Where it left the bat: the cold going off all round.
+        val burst = (BURST_REACH * (1f - strength * strength)).roundToInt()
+        if (burst > 0) {
+            graphics.drawOvalOutline(
+                beam.fromX.roundToInt() - burst,
+                beam.fromY.roundToInt() - burst,
+                2 * burst + 1,
+                2 * burst + 1,
+                EngineColors.scaleAlpha(FROST_BEAM_GLOW_COLOR, strength),
             )
         }
     }
 
-    private class Band(val offset: Int, val color: Int, val alpha: Float)
+    /** Lines a pixel apart across the beam, side by side on the grid without overlapping. */
+    private fun drawBands(
+        graphics: Graphics,
+        beam: FrostBeamComponent,
+        strength: Float,
+        // A steep beam is one pixel per row, so its lines are offset horizontally; a shallow one is
+        // one pixel per column, so they are offset vertically.
+        steep: Boolean
+    ) {
+        // Never wider than what it freezes.
+        val half = (FROST_BEAM_HALF_WIDTH * strength).roundToInt()
+        for (offset in -half..half) {
+            val out = if (half == 0) 0f else abs(offset) / half.toFloat()
+            val color = when {
+                out <= 0.4f -> FROST_BEAM_CORE_COLOR
+                out < 0.9f -> FROST_BEAM_GLOW_COLOR
+                else -> FROST_BEAM_EDGE_COLOR
+            }
+            val dx = if (steep) offset else 0
+            val dy = if (steep) 0 else offset
+            graphics.drawLine(
+                beam.fromX.roundToInt() + dx, beam.fromY.roundToInt() + dy,
+                beam.toX.roundToInt() + dx, beam.toY.roundToInt() + dy,
+                EngineColors.scaleAlpha(color, (1f - 0.35f * out) * minOf(1f, strength * 1.6f)),
+            )
+        }
+    }
 
     companion object {
-        private val BANDS = listOf(
-            Band(-2, FROST_BEAM_EDGE_COLOR, 0.7f),
-            Band(-1, FROST_BEAM_GLOW_COLOR, 0.9f),
-            Band(0, FROST_BEAM_CORE_COLOR, 1f),
-            Band(1, FROST_BEAM_GLOW_COLOR, 0.9f),
-            Band(2, FROST_BEAM_EDGE_COLOR, 0.7f),
-        )
+        /** The strands: how wide they start and open to, how tightly they coil and how they run. */
+        private const val COIL_FROM = 3f
+        private const val COIL_OPENS = 6f
+        private const val COIL_STEP = 6f
+        private const val COIL_TURNS = 0.13f
+        private const val COIL_RUNS = 5f
+        private const val CRYSTALS_APART = 23f
+        private const val BURST_REACH = 15f
 
         /**
          * Where a ray from ([fromX], [fromY]) through ([throughX], [throughY]) leaves a [width] by

@@ -104,13 +104,35 @@ rather than in the menu's view model, which Android makes again for every return
       them; Rapid Fire turns the ring faster, and the orbs' rehit shortens in step. A bigger bolt or
       orb is not stretched: `shotHeavy.png` and `orbHeavy.png` draw them at every size, a band per
       size (`shotFrameWidth`, `heavyShotTop`, `orbFrameSize`, `heavyOrbTop`), and the factory takes
-      the size rather than a scale; `sizeOrb` grows the orbs already circling.
+      the size rather than a scale; `sizeOrb` grows the orbs already circling. It keeps how fast
+      the ring swings each orb (`OrbComponent.velocityX` and `velocityY`), the bat's own flight left
+      out, for how hard it lands, and draws the tail it leaves (`OrbitSystem.tails`).
+    - `ChargedWakeSystem` draws the lightning in a charged wake, only where the wake still shocks,
+      and the bolt that leaps to what it strikes.
+    - The wake's shock leaps on once, to the nearest other enemy in `LEAP_REACH`, for half
+      (`GameScreen.leapFrom`). It is a `ContactWeapon` of its own, `LEAP`, so its rehit does not
+      hold the wake's full shock off an enemy that is in the wake too. It never leaps to a boss.
     - `FrostBeamSystem` freezes ordinary enemies only - never a boss, a part of one or an elite
       (`GameScreen.canFreeze`). A freeze is `FrostSystem` holding the enemy's `PaceComponent` at
       zero, drifting it with the scenery and washing it blue (`TintComponent`, which `RenderSystem`
       draws like a flash). `slowWounded` leaves a frozen enemy's pace alone; the thaw hands back its
       wound's pace. Frozen, it is harmless: `handleCollision` lets the bat through it with no hit
-      either way, while the bat's weapons still land.
+      either way, while the bat's weapons still land, and take `FROST_BRITTLE` times as much off its
+      health (not off a shield), the number in the ice's color. `FrostSystem.ice` draws the crystals
+      on it.
+- **How hard a blow lands** is a `Blow`: where, which way, and its force, which is the weapon's
+  weight times its speed against the plain shot's, so that is 1 (`GameScreen.blowOf`). A shot
+  weighs its area, half as much again for a critical, and an orb is heavier for its size
+  (`WeightComponent`, set as it is made); the wake only jolts. The force decides how far the
+  wreckage is thrown and along what heading (see The wreckage in [rendering.md](rendering.md)), and
+  whether the target is bounced back.
+    - The bounce is real: `RecoilSystem` moves the enemy's box, up to `RECOIL_MOST` frame pixels
+      over a few ticks, never out of the frame, where it would count as one that got past.
+    - Nothing is bounced below `RECOIL_FROM`, which is where a plain shot's critical lands. So the
+      gun and the orbs bounce nothing as they are first had; Heavy Rounds, and Rapid Fire for the
+      orbs, build them up to it, and `RecoilSystemTest` holds them to that.
+    - An elite gives half as far, a frozen enemy twice, and a boss or a part of one not at all: its
+      brain flies it to the pixel. A blow changes no damage by its force.
 
 ## Achievements
 
