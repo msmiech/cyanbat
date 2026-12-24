@@ -765,7 +765,7 @@ class GameScreen(
         world.addSystem(orbit)
         world.addSystem(WeaponSystem { shooterId -> fireShot(shooterId) })
         world.addSystem(BackgroundScrollingSystem(game.frameBufferWidth, factory))
-        world.addSystem(EnemyBehaviorSystem())
+        world.addSystem(EnemyBehaviorSystem(game.frameBufferHeight.toFloat()))
         // After everything that can set a velocity (steering, movement, bounce, enemy patterns), so
         // a shot points the way it travels on this frame, not the last.
         world.addSystem(FacingSystem())
@@ -3432,7 +3432,7 @@ class GameScreen(
          * The combo readout's baseline, under the score and the wave, with extra room above, since
          * its count swells upward as the streak climbs.
          */
-        const val COMBO_BASELINE = 66
+        const val COMBO_BASELINE = 74
 
         /** Degrees in a radian. */
         const val DEGREES_PER_RADIAN = 57.29578f

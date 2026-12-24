@@ -112,7 +112,7 @@ class DesertGeneratorTest {
 
         assertEquals(HEIGHT - BURROW_SHOWING, rectOf(wyrmling).top, 0.5f)
         assertEquals(
-            EnemyMovementType.LEAP,
+            EnemyMovementType.PORPOISE,
             world.getComponent(wyrmling, EnemyBehaviorComponent::class)!!.type
         )
 
@@ -333,7 +333,7 @@ class DesertGeneratorTest {
             world.getComponent(
                 it,
                 EnemyBehaviorComponent::class
-            )?.type == EnemyMovementType.LEAP && it != head
+            )?.type == EnemyMovementType.PORPOISE && it != head
         }
         assertEquals(1, brood.size, "a breach in phase two called up ${brood.size} wyrmlings")
     }
@@ -350,4 +350,61 @@ class DesertGeneratorTest {
     }
 
     // endregion
+
+    @Test
+    fun `each phase comes up out of the sand in its own ways`() {
+        val arc = SandWyrmBrain.Breach.ARC
+        val ways = (1..3).map { phase -> (0 until 6).map { SandWyrmBrain.breachFor(phase, it) } }
+        assertEquals(List(6) { arc }, ways[0])
+        assertEquals(
+            listOf(arc, SandWyrmBrain.Breach.CHAINED, arc, SandWyrmBrain.Breach.CHAINED),
+            ways[1].take(4),
+        )
+        assertEquals(
+            setOf(arc, SandWyrmBrain.Breach.SKIM, SandWyrmBrain.Breach.ERUPTION),
+            ways[2].toSet(),
+        )
+        assertTrue(ways[2].zipWithNext().all { (a, b) -> a != b }, "two running were alike")
+    }
+
+    @Test
+    fun `enraged it skims the whole width of the frame and then erupts under the bat`() {
+        bat(x = 220f, y = 100f)
+        val (generator, head) = wyrmFight()
+        val health = world.getComponent(head, HealthComponent::class)!!
+        health.hitPoints = (health.maxHitPoints * 0.3f).toInt()
+        generator.tick()
+        val brain = generator.bossBrain as SandWyrmBrain
+
+        while (brain.burrowed || brain.breach != SandWyrmBrain.Breach.SKIM) generator.tick()
+        var leftmost = Float.MAX_VALUE
+        var rightmost = 0f
+        var highest = Float.MAX_VALUE
+        while (!brain.burrowed) {
+            generator.tick()
+            val rect = rectOf(head)
+            leftmost = minOf(leftmost, rect.left)
+            rightmost = maxOf(rightmost, rect.right)
+            highest = minOf(highest, rect.top)
+        }
+        assertTrue(leftmost < 0f && rightmost > 560f, "it skimmed $leftmost to $rightmost")
+        assertTrue(highest > HEIGHT * 0.75f, "it left the sand as it skimmed: $highest")
+
+        while (brain.breachX.isNaN()) generator.tick()
+        assertEquals(SandWyrmBrain.Breach.ERUPTION, brain.breach)
+        val at = brain.breachX
+        var told = 0f
+        while (brain.burrowed) {
+            generator.tick()
+            told += TICK_INITIAL
+        }
+        assertTrue(told > 1.3f, "it erupted after ${told}s of warning")
+        assertEquals(242f, at, 60f, "it did not come up under the bat")
+        val xs = mutableListOf<Float>()
+        while (!brain.burrowed) {
+            generator.tick()
+            xs += rectOf(head).centerX
+        }
+        assertTrue(xs.max() - xs.min() < 100f, "it went ${xs.max() - xs.min()} across")
+    }
 }

@@ -1,15 +1,15 @@
 package at.smiech.cyanbat.ui.game
 
 import at.smiech.cyanbat.resources.Res
-import at.smiech.cyanbat.resources.combo_blazing
-import at.smiech.cyanbat.resources.combo_blue_flame
+import at.smiech.cyanbat.resources.combo_blaze
 import at.smiech.cyanbat.resources.combo_cold
-import at.smiech.cyanbat.resources.combo_hellfire
-import at.smiech.cyanbat.resources.combo_hot
-import at.smiech.cyanbat.resources.combo_inferno
-import at.smiech.cyanbat.resources.combo_scorching
+import at.smiech.cyanbat.resources.combo_comet
+import at.smiech.cyanbat.resources.combo_firestorm
+import at.smiech.cyanbat.resources.combo_flame
+import at.smiech.cyanbat.resources.combo_spark
+import at.smiech.cyanbat.resources.combo_star
 import at.smiech.cyanbat.resources.combo_supernova
-import at.smiech.cyanbat.resources.combo_white_hot
+import at.smiech.cyanbat.resources.combo_wildfire
 import at.smiech.cyanbat.ui.game.ComboHeat.supernova
 import at.smiech.cyanbat.util.COMBO_COUNT_GROWTH
 import at.smiech.cyanbat.util.COMBO_COUNT_MAX_SIZE
@@ -26,8 +26,10 @@ import kotlin.math.roundToInt
  * How hot the combo readout burns at a given multiplier: its title, its color, the size of its
  * count and the height of the fire behind it.
  *
- * The multiplier has no ceiling, so neither does this. It climbs a ladder of named rungs, each a
- * hotter fire (yellow, orange, red, crimson, violet, then blue and white), and every step between
+ * The multiplier has no ceiling, so neither does this. It climbs a ladder of named rungs, one fire
+ * growing: a spark, a flame, a blaze, a wildfire and a firestorm, and then up into the sky as a
+ * comet, a star and a supernova. Each burns hotter than the last (yellow, orange, red, crimson,
+ * violet, then a comet's blue and a star's white), and every step between
  * rungs moves the color part of the way to the next, so each earned step shows. Past the top rung
  * the fire cycles through the ladder's colors, faster as the streak climbs. Topping out in blue and
  * white also means the hottest streak burns in the bat's own cool colors.
@@ -67,45 +69,45 @@ internal object ComboHeat {
      */
     private val RUNGS = arrayOf(
         Rung(1, Res.string.combo_cold, EngineColors.CYAN, EngineColors.CYAN, EngineColors.CYAN),
-        Rung(2, Res.string.combo_hot, 0xFFFFE45A.toInt(), 0xFFD04A10.toInt(), 0xFFFFFBE0.toInt()),
+        Rung(2, Res.string.combo_spark, 0xFFFFE45A.toInt(), 0xFFD04A10.toInt(), 0xFFFFFBE0.toInt()),
         Rung(
             4,
-            Res.string.combo_blazing,
+            Res.string.combo_flame,
             0xFFFFA02A.toInt(),
             0xFFB0200C.toInt(),
             0xFFFFF0A0.toInt()
         ),
         Rung(
             6,
-            Res.string.combo_scorching,
+            Res.string.combo_blaze,
             0xFFFF5A2A.toInt(),
             0xFF8A0A10.toInt(),
             0xFFFFD050.toInt()
         ),
         Rung(
             9,
-            Res.string.combo_inferno,
+            Res.string.combo_wildfire,
             0xFFFF3A6E.toInt(),
             0xFF7A0838.toInt(),
             0xFFFFD27A.toInt()
         ),
         Rung(
             13,
-            Res.string.combo_hellfire,
+            Res.string.combo_firestorm,
             0xFFD24BFF.toInt(),
             0xFF4A0C8A.toInt(),
             0xFFF6D8FF.toInt()
         ),
         Rung(
             18,
-            Res.string.combo_blue_flame,
+            Res.string.combo_comet,
             0xFF5AA0FF.toInt(),
             0xFF1A2A9A.toInt(),
             0xFFD8F4FF.toInt()
         ),
         Rung(
             25,
-            Res.string.combo_white_hot,
+            Res.string.combo_star,
             0xFFEAF8FF.toInt(),
             0xFF3A7AE0.toInt(),
             EngineColors.WHITE
@@ -164,24 +166,20 @@ internal object ComboHeat {
 
     /**
      * Blends from the rung [multiplier] is on toward the next, by how far between them it is. The
-     * last named rung blends into [supernova], so the ladder has no seam at its top.
+     * last named rung only whitens until it goes [supernova]: blended toward colors that are
+     * cycling, a star's white came out as mud, and going supernova is meant to be seen to happen.
      */
     private fun blend(multiplier: Int, seconds: Float, part: Part): Int {
         val index = rung(multiplier)
         if (index == RUNGS.size) return supernova(multiplier, seconds, part)
         val rung = RUNGS[index]
-        val from = rung.of(part)
-        val nextFrom: Int
-        val to: Int
         if (index == RUNGS.lastIndex) {
-            nextFrom = SUPERNOVA
-            to = supernova(SUPERNOVA, seconds, part)
-        } else {
-            val next = RUNGS[index + 1]
-            nextFrom = next.from
-            to = next.of(part)
+            val along = (multiplier - rung.from).toFloat() / (SUPERNOVA - rung.from)
+            return mix(rung.of(part), if (part == Part.EMBER) rung.ember else rung.core, along)
         }
-        return mix(from, to, (multiplier - rung.from).toFloat() / (nextFrom - rung.from))
+        val next = RUNGS[index + 1]
+        val along = (multiplier - rung.from).toFloat() / (next.from - rung.from)
+        return mix(rung.of(part), next.of(part), along)
     }
 
     /**

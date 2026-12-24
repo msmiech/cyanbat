@@ -348,69 +348,141 @@ data class PlayerControlComponent(
     }
 }
 
-/** How an enemy flies, run by [EnemyBehaviorSystem]. */
+/**
+ * How an enemy flies, run by [EnemyBehaviorSystem].
+ *
+ * Every pattern that comes at the player shows it first - it slows, backs off, shudders or sinks -
+ * and then commits to where the player was at that moment, never steering after. So each can be
+ * read, and each can be sidestepped. [EnemyBehaviorComponent.holdX] is where most of them stop
+ * cruising and begin.
+ */
 enum class EnemyMovementType {
-    /** Crosses the screen easing along a sine wave around its lane. */
-    SINE,
-
-    /** Crosses the screen, reversing its vertical direction at a fixed interval. */
-    ZIGZAG,
-
-    /** Crosses the screen nearly straight, with a slight vertical bob. */
-    SCOUT,
-
-    /** A boss that closes to [EnemyBehaviorComponent.holdX] and weaves there. */
-    BOSS,
-
     /**
-     * One member of a swarm. A flock is spawned on one tick with one
-     * [EnemyBehaviorComponent.initialY], so its members share a flight path; each buzzes around its
-     * own place by its [EnemyBehaviorComponent.offsetY] and [EnemyBehaviorComponent.phase]. No
-     * member needs to know where the others are.
+     * Cruises to its station, slows and slides over into the player's lane, levels out there, and
+     * bolts straight down it.
      */
-    SWARM,
-
-    /** Lurches forward in surges and all but stops between them, like something heavy flying. */
-    SURGE,
+    BOLT,
 
     /**
-     * Flies in to [EnemyBehaviorComponent.holdX], hangs there drifting toward the player's lane
-     * for a while, then leaves. The one that stops to shoot.
+     * Crosses the screen in coils, hanging back at the top of each and swinging forward under it.
      */
-    HOVER,
+    CORKSCREW,
 
     /**
-     * Cruises in to [EnemyBehaviorComponent.holdX], pauses for a moment as a tell, then dives in a
-     * straight line at where the player was at that instant. Aimed once and never steered, so a
-     * player who saw it coming can always sidestep it.
+     * Hangs shuddering at a corner, then slashes across the player's lane to the far side of it,
+     * and hangs there before the next: up, down, up, closing a little each time.
      */
-    DIVE,
+    SLASH,
 
     /**
-     * One member of a formation. Like [SWARM], members share a spawn tick and so a clock, and each
-     * flies the same path from its own starting point, which holds the shape together without any
-     * member steering by another.
+     * One member of a swarm that gathers and stings. A flock is spawned on one tick with one
+     * [EnemyBehaviorComponent.initialY], so its members share a flight path, each buzzing around
+     * its own place by its [EnemyBehaviorComponent.offsetY] and [EnemyBehaviorComponent.phase].
+     * Then, all on the same tick, they mass into a ball and all but stop, and peel off one after
+     * another by their phase, in a stream through where the player was. No member needs to know
+     * where the others are.
+     */
+    STING,
+
+    /**
+     * One member of a rolling cloud, spawned like [STING]: each circles a middle they share by its
+     * phase, in a wheel that keeps opening up and drawing in, so there is a way through it and then
+     * there is not.
+     */
+    CLOUD,
+
+    /**
+     * One of a school, spawned like [STING]: they bound along one behind another, each a beat after
+     * the one in front, in a chain of arcs.
+     */
+    SCHOOL,
+
+    /**
+     * Lurches in in surges, its lane creeping toward the player's; then backs off, shuddering, and
+     * rams straight ahead, and lumbers on, spent. Never turns, so any other lane is safe.
+     */
+    RAM,
+
+    /**
+     * Lurches in in surges for as long as its shield holds. With it broken it backs away, out of
+     * the player's lane and holding its fire, until the shield has grown back, and comes on again.
+     */
+    SHELTER,
+
+    /**
+     * Sidles: a quick scuttle up or down across the player's lane, then a march forward, by turns.
+     */
+    SIDLE,
+
+    /**
+     * Flies in to its station and hops from perch to perch there, above the player's lane and below
+     * it by turns, holding still between hops; then leaves.
+     */
+    SKIRMISH,
+
+    /**
+     * Flies in to its station and hangs there; then fades out where it is and back in somewhere
+     * else, on the player's other side, a few times over before it leaves. It fades through its
+     * [DitherComponent], and never comes back in close to the player.
+     */
+    BLINK,
+
+    /**
+     * Floats, rising and sinking, drifting toward the player's lane; stops dead and trembles as its
+     * [WeaponComponent] is about to fire, and is kicked back by the shot. Then drifts out.
+     */
+    PUFF,
+
+    /**
+     * Glides in climbing over the player's height, checks its swing, and swoops: one long arc down
+     * through where the player was and up and away.
+     */
+    SWOOP,
+
+    /**
+     * One member of a formation. Members share a spawn tick and so a clock, and each flies the same
+     * path from its own starting point, which holds the shape together without any member steering
+     * by another. The shape folds up into a line and opens again the other way up, over and over.
      */
     FORMATION,
 
-    /** A boss that holds station by tracing a figure eight around [EnemyBehaviorComponent.holdX]. */
-    BOSS_FIGURE_EIGHT,
+    /**
+     * Flies in to its station, makes one full loop back through where it started, and comes out of
+     * it stooping at the player. The loop is hard to hit; the straight stretches either side are
+     * where it can be lined up and shot.
+     */
+    LOOP,
 
     /**
      * Cruises along [EnemyBehaviorComponent.initialY], just under the bottom edge with only its
      * back showing, until it reaches [EnemyBehaviorComponent.holdX], then leaps. The leap is aimed
      * once so its apex is at the player's height at that instant, then falls under gravity and
      * exits through the bottom. The cruise is the tell, and an unsteered leap can always be dodged.
-     * One cruising right, in from behind, leaps once it has come as far right as its station.
      */
     LEAP,
 
+    /** A [LEAP] that dives back in where it came down, runs on a little, and leaps once more. */
+    PORPOISE,
+
     /**
-     * Flies in to [EnemyBehaviorComponent.holdX], makes one full loop back through where it
-     * started, then leaves at speed. The loop is hard to read; the straight stretches either side
-     * are where it can be lined up and shot.
+     * Comes in from behind along the bottom edge, only its fin showing, and shadows the player from
+     * below; the fin sinks as the warning, and it leaps forward at the player's height.
      */
-    LOOP,
+    STALK,
+
+    /**
+     * Crosses in a wide S whose lane creeps toward the player's, and which narrows the nearer it
+     * comes.
+     */
+    SERPENTINE,
+
+    /** A boss that closes to [EnemyBehaviorComponent.holdX] and weaves there. */
+    BOSS,
+
+    /**
+     * A boss that holds station by tracing a figure eight around [EnemyBehaviorComponent.holdX].
+     */
+    BOSS_FIGURE_EIGHT,
 
     /**
      * Glides in a straight line at [EnemyBehaviorComponent.baseSpeedX] per tick, easing in over the
@@ -419,31 +491,45 @@ enum class EnemyMovementType {
      * brain hands it the next one.
      */
     GLIDE,
+
+    /**
+     * Sweeps out to the left and back in one half turn of an ellipse: off at its own height at
+     * [EnemyBehaviorComponent.baseSpeedX] per tick, [EnemyBehaviorComponent.aimX] pixels out, and
+     * back again [EnemyBehaviorComponent.offsetY] pixels lower (or higher, below zero), where it
+     * stops, its [EnemyBehaviorComponent.state] no longer zero. How a boss makes a pass at the
+     * player without leaving the frame.
+     */
+    SWEEP,
 }
 
 /**
  * An enemy's flight pattern and its state, run by [EnemyBehaviorSystem].
  *
- * @param initialY the lane the enemy flies around. Mutable because a hovering enemy drifts its
- *   lane toward the player's.
- * @param holdX for [EnemyMovementType.BOSS] and its kin, the x it closes to and holds at, since a
- *   boss that kept advancing would pin the player to the left edge or fly off it.
- *   [EnemyMovementType.HOVER] and [EnemyMovementType.DIVE] stop there to shoot or to dive.
+ * Everything a pattern remembers is here, so a copy of it flies on exactly as the original will,
+ * which is how the recorder's autopilot forecasts.
+ *
+ * @param initialY the lane the enemy flies around. Mutable because some drift their lane toward the
+ *   player's.
+ * @param holdX its station: the x at which a pattern stops cruising and begins. A boss closes to it
+ *   and holds there, since one that kept advancing would pin the player to the left edge or fly off
+ *   it.
  * @param baseSpeedX the enemy's own closing speed, for patterns that set their horizontal velocity
  *   every tick rather than keeping the one they were spawned with.
  * @param offsetY where in its swarm or formation this member flies, relative to [initialY].
- * @param phase a per-member offset into the pattern's cycle, so a swarm does not buzz in unison.
+ * @param phase a per-member offset into the pattern's cycle, so a swarm does not buzz in unison,
+ *   and which side a lone enemy starts from.
  * @param tempo how fast the pattern's clock runs against real time. Raising it speeds a boss up
  *   smoothly into a faster version of the same pattern.
- * @param state for patterns with stages (hovering, diving, a boss on station), the current stage;
- *   [stateTime] is how long it has been in it.
+ * @param state for patterns with stages, the current stage; [stateTime] is how long it has been in
+ *   it.
+ * @param aimX where the pattern has committed to go, set once as it commits; what it holds is the
+ *   pattern's own business. [aimY] likewise.
+ * @param turns how many times it has done what it repeats: hops, slashes, leaps.
  */
 data class EnemyBehaviorComponent(
     val type: EnemyMovementType,
     var initialY: Float,
     var elapsedTime: Float = 0f,
-    var verticalDirection: Float = 1f,
-    var nextDirectionChange: Float = 0f,
     val holdX: Float = 0f,
     val baseSpeedX: Float = 0f,
     val offsetY: Float = 0f,
@@ -451,6 +537,9 @@ data class EnemyBehaviorComponent(
     var tempo: Float = 1f,
     var state: Int = 0,
     var stateTime: Float = 0f,
+    var aimX: Float = 0f,
+    var aimY: Float = 0f,
+    var turns: Int = 0,
 ) : Component
 
 /**

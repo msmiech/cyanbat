@@ -29,7 +29,6 @@ import at.smiech.cyanbat.util.SKY_VIPER_HEAD_DAMAGE
 import at.smiech.cyanbat.util.SWARM_SIZE
 import at.smiech.cyanbat.util.SWARM_SIZE_MAX
 import at.smiech.cyanbat.util.SWARM_SIZE_PER_TWO_WAVES
-import at.smiech.cyanbat.util.SWARM_SPREAD_X
 import at.smiech.cyanbat.util.SWARM_SPREAD_Y
 import at.smiech.cyanbat.util.WAVE_SHIELD_FRACTION
 import at.smiech.cyanbat.util.WOUND_ROWS
@@ -232,12 +231,17 @@ class EnemyGenerator(
     /** One enemy in from the right, in a random lane away from the top and bottom. */
     private fun spawnSolo(species: EnemySpecies, wave: EnemyWave, elite: Boolean) {
         val y = 100f + random.nextInt(worldHeight - 200)
-        spawn(species, wave, x = xSpawnPosition.toFloat(), laneY = y, elite = elite)
+        // Its phase is which side its pattern starts from, and where in its bob it comes in.
+        val phase = random.nextFloat() * TWO_PI
+        spawn(
+            species, wave, x = xSpawnPosition.toFloat(), laneY = y, phase = phase, elite = elite,
+        )
     }
 
     /**
      * A flock around a shared path: all members spawn on this tick, so they share a clock and a
-     * sway, each scattered a little round the path with its own buzz.
+     * path, each scattered a little round it. Their phases go evenly round a turn, in the order
+     * they trail in, which is what puts them round a wheel, or one behind another.
      *
      * @param centerY the path's lane, or null for a random one.
      * @param elite whether one of them is an elite.
@@ -254,10 +258,11 @@ class EnemyGenerator(
         repeat(size) { member ->
             spawn(
                 species, wave,
-                x = xSpawnPosition + random.nextFloat() * SWARM_SPREAD_X,
+                x = xSpawnPosition +
+                        (member + random.nextFloat()) / size * species.swarmSpread,
                 laneY = laneY,
                 offsetY = (random.nextFloat() * 2f - 1f) * SWARM_SPREAD_Y,
-                phase = random.nextFloat() * TWO_PI,
+                phase = TWO_PI * member / size,
                 elite = elite && member == 0,
             )
         }
@@ -285,7 +290,7 @@ class EnemyGenerator(
 
     /**
      * In along the bottom edge from the right, under the sand with only its back showing, to leap
-     * from its station; see [at.smiech.engine.ecs.EnemyMovementType.LEAP].
+     * from its station; see [EnemyMovementType.PORPOISE].
      */
     private fun spawnBurrowed(
         species: EnemySpecies,
@@ -647,12 +652,17 @@ class EnemyGenerator(
     }
 
     private companion object {
-        /** The movements that stop somewhere on screen, and so pick where. */
+        /** The movements that begin their pattern at a station on screen, and so pick where. */
         val HOLDING = setOf(
-            EnemyMovementType.HOVER,
-            EnemyMovementType.DIVE,
-            EnemyMovementType.LEAP,
+            EnemyMovementType.BOLT,
+            EnemyMovementType.RAM,
+            EnemyMovementType.SKIRMISH,
+            EnemyMovementType.SWOOP,
             EnemyMovementType.LOOP,
+            EnemyMovementType.PORPOISE,
+            EnemyMovementType.BLINK,
+            EnemyMovementType.SHELTER,
+            EnemyMovementType.PUFF,
         )
 
         /** How far apart, along the sand, wyrmlings called up together start out. */

@@ -21,7 +21,7 @@ import kotlin.math.max
  * cutting it: the layers it had built go a beat apart, the top one first, each fading over its beat.
  *
  * The combo is heard on the HUD's heat ladder ([ComboHeat]): each rung it names,
- * HOT to SUPERNOVA, is a step of the music, so a new title on screen and a new
+ * SPARK to SUPERNOVA, is a step of the music, so a new title on screen and a new
  * layer arrive together. Under the tune a layer takes two rungs, over it one, so
  * the hottest streaks get the 808s, rolling hats and chopped voices a rung apart.
  * SUPERNOVA adds the boss's heavy layer; past it the music has nothing left to add.
@@ -198,9 +198,9 @@ class MusicDirector(
          *
          * The floor rises evenly across the waves before the boss, by [WAVE_RISE]
          * over the stage, and starts higher on a harder stage. Each rung of the
-         * combo's heat ladder adds [COMBO_STEP], up to [COMBO_RUNGS] rungs: HOT at
-         * a streak of 3, BLAZING at 9, SCORCHING at 15, INFERNO at 24, HELLFIRE at
-         * 36, BLUE FLAME at 51, WHITE HOT at 72 and SUPERNOVA at 102.
+         * combo's heat ladder adds [COMBO_STEP], up to [COMBO_RUNGS] rungs: SPARK at
+         * a streak of 3, FLAME at 9, BLAZE at 15, WILDFIRE at 24, FIRESTORM at
+         * 36, COMET at 51, STAR at 72 and SUPERNOVA at 102.
          */
         fun intensity(
             waveIndex: Int,
@@ -236,14 +236,14 @@ class MusicDirector(
 
         /**
          * Where each layer comes in, tuned against stage 1, whose first wave is the
-         * bed alone: HOT brings in the pulse and SCORCHING the drums, which by the
+         * bed alone: SPARK brings in the pulse and BLAZE the drums, which by the
          * last wave are in without a streak. The melody rewards a sustained streak
-         * and gets easier to earn as the stage goes on: HELLFIRE in the first wave,
-         * then INFERNO, SCORCHING, BLAZING, and any fire in the last.
+         * and gets easier to earn as the stage goes on: FIRESTORM in the first wave,
+         * then WILDFIRE, BLAZE, FLAME, and any fire in the last.
          *
-         * Over the melody the layers are a rung apart: in the first wave BLUE FLAME brings the
-         * 808s, WHITE HOT the rolling hats and SUPERNOVA the chopped voices; in the last, BLAZING,
-         * SCORCHING and INFERNO do. The boss brings everything.
+         * Over the melody the layers are a rung apart: in the first wave COMET brings the
+         * 808s, STAR the rolling hats and SUPERNOVA the chopped voices; in the last, FLAME,
+         * BLAZE and WILDFIRE do. The boss brings everything.
          */
         fun threshold(layer: MusicLayer): Float = when (layer) {
             MusicLayer.BED -> 0f

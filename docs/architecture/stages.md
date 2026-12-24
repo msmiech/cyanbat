@@ -32,8 +32,7 @@ the last, is made differently on every count; see The endless stage.
 ## The lagoon
 
 **The lagoon** (stage 4) is the hardest stage: its waves are the desert's design pushed further,
-with sharks that come in from behind along the waterline (`Squad.FROM_BEHIND`, a `LEAP` cruising
-right)
+with sharks that come in from behind along the waterline (`Squad.FROM_BEHIND`, flown by `STALK`)
 and puffers that throw rings. A temple comes into sight on the way to the Naga: three of its bands
 switch to temple strips, and its obstacles to temple stones.
 
@@ -42,8 +41,9 @@ README, not the recorder's reel. Once it falls, the Sky Viper, a winged coral-ba
 down out of the sky in the interlude (see [A run](run.md)), bites the bat and poisons it, and the
 stage is won when the viper falls. `SkyViperBrain` flies its entrance and its fight: passes across
 the frame from out of sight - a swoop from a hover, aimed once; a weave round the bat's height; from
-its first wound a rain of venom (`ShotPattern.DOWN`) along the top - out of sight again between
-them. Its fight is the Naga's piece again, from the top; it has no music of its own.
+its first wound a rain of venom (`ShotPattern.DOWN`) along the top, and a climb at the bat from the
+bottom of the frame, gathered for there - out of sight again between them. Its fight is the Naga's
+piece again, from the top; it has no music of its own.
 
 ## Poison
 

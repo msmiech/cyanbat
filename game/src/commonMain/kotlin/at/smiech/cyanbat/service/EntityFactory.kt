@@ -297,6 +297,8 @@ class EntityFactory(val world: World, private val lit: Boolean = false) {
                 phase = phase,
             )
         )
+        // What it fades out and in through.
+        if (species.movement == EnemyMovementType.BLINK) world.addComponent(id, DitherComponent())
         // Its shots are drawn in its own color, or an elite's in the color of its glow, so whose
         // fire it is can be read.
         world.addComponent(id, ProjectileStyleComponent(elite?.shotVariant ?: species.shotVariant))
@@ -434,6 +436,8 @@ class EntityFactory(val world: World, private val lit: Boolean = false) {
         world.addComponent(id, GunComponent(gun.volleys))
         // Down until she raises it, but present, so the brain only has to raise it.
         world.addComponent(id, ShieldComponent(0))
+        // Clear until she gathers for a sweep.
+        world.addComponent(id, TintComponent())
         return id
     }
 

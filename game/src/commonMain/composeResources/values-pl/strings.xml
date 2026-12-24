@@ -108,13 +108,13 @@
     <string name="hud_level">Poziom: %1$d</string>
 
     <string name="combo_cold">Kombo:</string>
-    <string name="combo_hot">GORĄCO</string>
-    <string name="combo_blazing">W OGNIU</string>
-    <string name="combo_scorching">POŻAR</string>
-    <string name="combo_inferno">INFERNO</string>
-    <string name="combo_hellfire">OGIEŃ PIEKŁA</string>
-    <string name="combo_blue_flame">SINY PŁOMIEŃ</string>
-    <string name="combo_white_hot">BIAŁY ŻAR</string>
+    <string name="combo_spark">ISKRA</string>
+    <string name="combo_flame">PŁOMIEŃ</string>
+    <string name="combo_blaze">POŻAR</string>
+    <string name="combo_wildfire">POŻOGA</string>
+    <string name="combo_firestorm">BURZA OGNIA</string>
+    <string name="combo_comet">KOMETA</string>
+    <string name="combo_star">GWIAZDA</string>
     <string name="combo_supernova">SUPERNOWA</string>
 
     <string name="banner_wave">FALA %1$d</string>

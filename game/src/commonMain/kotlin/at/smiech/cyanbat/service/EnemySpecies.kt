@@ -2,6 +2,7 @@ package at.smiech.cyanbat.service
 
 import at.smiech.cyanbat.ecs.ShotPattern
 import at.smiech.cyanbat.ecs.Volley
+import at.smiech.cyanbat.util.SWARM_SPREAD_X
 import at.smiech.engine.ecs.EnemyMovementType
 
 /**
@@ -15,7 +16,7 @@ enum class Squad(val cost: Float) {
     /** Alone, out of the right-hand edge. */
     SOLO(1f),
 
-    /** A loose flock, spread around a shared path; see [EnemyMovementType.SWARM]. */
+    /** A loose flock, spread around a shared path; see [EnemyMovementType.STING] and its like. */
     SWARM(2.6f),
 
     /** Five in a V, the leader at the point; see [EnemyMovementType.FORMATION]. */
@@ -23,7 +24,7 @@ enum class Squad(val cost: Float) {
 
     /**
      * Alone, from under the sand along the bottom edge; see
-     * [EnemyMovementType.LEAP]. Costed above a loner because its cruise in is the
+     * [EnemyMovementType.PORPOISE]. Costed above a loner because its cruise in is the
      * player's warning, and another leaper right behind would arrive inside it.
      */
     BURROW(1.4f),
@@ -56,6 +57,7 @@ data class EnemyGun(val interval: Float, val volleys: List<Volley>)
  * @param movement how it flies.
  * @param shotVariant the colorway of `shot.png` its bolts are drawn in, matching the sprite.
  * @param squad how it arrives.
+ * @param swarmSpread how far a swarm of them is strung out behind its first, in frame pixels.
  * @param hitPointFactor scales the wave's health, so a swarm's members can be weak and a lone tank
  *   strong without a table of their own.
  * @param damageFactor scales the wave's damage likewise.
@@ -79,6 +81,7 @@ enum class EnemySpecies(
     val movement: EnemyMovementType,
     val shotVariant: Int,
     val squad: Squad = Squad.SOLO,
+    val swarmSpread: Float = SWARM_SPREAD_X,
     val hitPointFactor: Float = 1f,
     val damageFactor: Float = 1f,
     val collisionTolerance: Float = 5f,
@@ -92,49 +95,61 @@ enum class EnemySpecies(
 ) {
     // --- the cave, on `enemies.png` ------------------------------------------------------------
 
-    /** Fast and nearly straight. */
-    SCOUT(strip = 0, speedX = -2.5f, movement = EnemyMovementType.SCOUT, shotVariant = 1),
+    /** The quick one: slides over into the player's lane, levels out, and bolts down it. */
+    SCOUT(strip = 0, speedX = -2.3f, movement = EnemyMovementType.BOLT, shotVariant = 1),
 
-    /** Weaves in a wide sine round its lane. */
-    WEAVER(strip = 1, speedX = -1.5f, movement = EnemyMovementType.SINE, shotVariant = 2),
+    /** Comes tumbling in coils. */
+    WEAVER(
+        strip = 1, speedX = -1.5f, movement = EnemyMovementType.CORKSCREW, shotVariant = 2,
+        damageFactor = 0.8f,
+    ),
 
-    /** Slow, zigzagging up and down. */
-    STRIKER(strip = 2, speedX = -1.2f, movement = EnemyMovementType.ZIGZAG, shotVariant = 3),
+    /** Slashes across the player's lane from corner to corner, hanging shuddering at each. */
+    STRIKER(
+        strip = 2, speedX = -1.2f, movement = EnemyMovementType.SLASH, shotVariant = 3,
+        damageFactor = 0.75f,
+    ),
 
     // --- the jungle, on `jungleEnemies.png` ----------------------------------------------------
 
     /**
-     * Comes in swarms, each one weak. A swarm is dangerous as a shape: the player has to find its
-     * gap or burn through one side.
+     * Comes in swarms, each one weak. The swarm sways in loose, masses into a ball, and stings: one
+     * after another, in a stream through where the player was. Massed, it is one target.
      */
     WASP(
-        strip = 0, speedX = -1.9f, movement = EnemyMovementType.SWARM, shotVariant = 2,
+        strip = 0, speedX = -1.9f, movement = EnemyMovementType.STING, shotVariant = 2,
         squad = Squad.SWARM, hitPointFactor = 0.45f, damageFactor = 0.6f, collisionTolerance = 8f,
     ),
 
-    /** The tank: slow, lurching, always behind a shield, and firing heavy bolts straight ahead. */
+    /**
+     * The tank: slow, lurching, always behind a shield, firing heavy bolts straight ahead, until it
+     * lowers its head and rams.
+     */
     BEETLE(
-        strip = 1, speedX = -1.1f, movement = EnemyMovementType.SURGE, shotVariant = 3,
+        strip = 1, speedX = -1.1f, movement = EnemyMovementType.RAM, shotVariant = 3,
         hitPointFactor = 1.5f, damageFactor = 1.2f,
         gun = EnemyGun(3.2f, listOf(Volley(ShotPattern.STRAIGHT, speed = 2.6f))),
         innateShield = 0.8f,
     ),
 
-    /** Stops on station, drifts into the player's lane, and shoots at them. */
+    /** Hops on its rotor from perch to perch, above the player and below, shooting at them. */
     SPITTER(
-        strip = 2, speedX = -1.6f, movement = EnemyMovementType.HOVER, shotVariant = 4,
+        strip = 2, speedX = -1.6f, movement = EnemyMovementType.SKIRMISH, shotVariant = 4,
         hitPointFactor = 1.0f, damageFactor = 0.8f,
         gun = EnemyGun(1.9f, listOf(Volley(ShotPattern.AIMED, speed = 2.4f))),
         canBeShielded = true,
     ),
 
-    /** Picks the player's lane, checks its swing, and dives. */
+    /** Glides in over the player, checks its swing, and swoops down through them and up again. */
     OWL(
-        strip = 3, speedX = -1.5f, movement = EnemyMovementType.DIVE, shotVariant = 2,
+        strip = 3, speedX = -1.5f, movement = EnemyMovementType.SWOOP, shotVariant = 2,
         hitPointFactor = 1.1f, damageFactor = 1.3f, armable = true, canBeShielded = true,
     ),
 
-    /** Flies in formation; later in the stage, some of the formation is armed. */
+    /**
+     * Flies in a V that folds up into a line and opens again the other way up; later in the stage,
+     * some of the formation is armed.
+     */
     WISP(
         strip = 4, speedX = -1.7f, movement = EnemyMovementType.FORMATION, shotVariant = 5,
         squad = Squad.V_FORMATION, hitPointFactor = 0.7f, damageFactor = 0.8f,
@@ -144,42 +159,44 @@ enum class EnemySpecies(
     // --- the desert, on `desertEnemies.png` ----------------------------------------------------
 
     /**
-     * The desert's swarm: a cloud of locusts, faster and flimsier than the jungle's wasps. Better
-     * cut through than flown round.
+     * The desert's swarm: a rolling cloud of locusts, faster and flimsier than the jungle's wasps,
+     * opening up and drawing in as it turns. Better cut through than flown round.
      */
     LOCUST(
-        strip = 0, speedX = -2.1f, movement = EnemyMovementType.SWARM, shotVariant = 5,
-        squad = Squad.SWARM, hitPointFactor = 0.4f, damageFactor = 0.55f, collisionTolerance = 8f,
+        strip = 0, speedX = -2.1f, movement = EnemyMovementType.CLOUD, shotVariant = 5,
+        squad = Squad.SWARM, hitPointFactor = 0.36f, damageFactor = 0.55f, collisionTolerance = 8f,
     ),
 
     /**
-     * Makes a loop on its way through, turning to point along it; later in the day some are armed.
+     * Makes a loop on its way through and comes out of it stooping at the player, turning to point
+     * along it all; later in the day some are armed.
      */
     HAWK(
         strip = 1, speedX = -1.8f, movement = EnemyMovementType.LOOP, shotVariant = 5,
-        hitPointFactor = 1.0f, damageFactor = 1.2f, armable = true, canBeShielded = true,
+        hitPointFactor = 0.85f, damageFactor = 0.85f, armable = true, canBeShielded = true,
         facesHeading = true,
     ),
 
     /**
      * The Sand Wyrm's brood. Comes in under the sand with only its ridged back showing, and leaps
-     * out at the player's height; see [EnemyMovementType.LEAP].
+     * out at the player's height, twice over; see [EnemyMovementType.PORPOISE].
      */
     WYRMLING(
-        strip = 2, speedX = -1.6f, movement = EnemyMovementType.LEAP, shotVariant = 3,
-        squad = Squad.BURROW, hitPointFactor = 1.2f, damageFactor = 1.3f, collisionTolerance = 6f,
+        strip = 2, speedX = -1.6f, movement = EnemyMovementType.PORPOISE, shotVariant = 3,
+        squad = Squad.BURROW, hitPointFactor = 1.0f, damageFactor = 0.8f, collisionTolerance = 6f,
         facesHeading = true,
     ),
 
     /**
-     * Hangs on station, drifting into the player's lane, and throws fans of three at them.
+     * Hangs on station, throws fans of three, and fades out to come back somewhere else, on the
+     * player's other side.
      *
      * Slower to fire than the spitter, since each volley is three bolts: at the spitter's pace, the
      * djinn on station by dusk filled the frame with fire just as the Sand Wyrm arrived.
      */
     DJINN(
-        strip = 3, speedX = -1.5f, movement = EnemyMovementType.HOVER, shotVariant = 4,
-        hitPointFactor = 1.1f, damageFactor = 0.9f,
+        strip = 3, speedX = -1.5f, movement = EnemyMovementType.BLINK, shotVariant = 4,
+        hitPointFactor = 1.0f, damageFactor = 0.8f,
         gun = EnemyGun(
             3.4f,
             listOf(
@@ -196,12 +213,12 @@ enum class EnemySpecies(
     ),
 
     /**
-     * The desert's tank: its shield grows back if left alone, so a scarab is one to finish once
-     * started.
+     * The desert's tank: its shield grows back if left alone, and with it broken it backs away
+     * until it has, so a scarab is one to finish once started.
      */
     SCARAB(
-        strip = 4, speedX = -1.0f, movement = EnemyMovementType.SURGE, shotVariant = 3,
-        hitPointFactor = 1.4f, damageFactor = 1.1f,
+        strip = 4, speedX = -1.0f, movement = EnemyMovementType.SHELTER, shotVariant = 3,
+        hitPointFactor = 1.2f, damageFactor = 0.75f,
         gun = EnemyGun(3.4f, listOf(Volley(ShotPattern.STRAIGHT, speed = 2.6f))),
         innateShield = 0.6f, shieldRegrowth = 0.35f,
     ),
@@ -209,33 +226,36 @@ enum class EnemySpecies(
     // --- the lagoon, on `lagoonEnemies.png` ----------------------------------------------------
 
     /**
-     * The lagoon's swarm: a school of piranhas, quicker than the desert's locusts and as flimsy.
+     * The lagoon's swarm: a school of piranhas, quicker than the desert's locusts and as flimsy,
+     * bounding along one behind another.
      */
     PIRANHA(
-        strip = 0, speedX = -2.3f, movement = EnemyMovementType.SWARM, shotVariant = 5,
-        squad = Squad.SWARM, hitPointFactor = 0.42f, damageFactor = 0.6f, collisionTolerance = 8f,
+        strip = 0, speedX = -2.3f, movement = EnemyMovementType.SCHOOL, shotVariant = 5,
+        squad = Squad.SWARM, swarmSpread = 80f, hitPointFactor = 0.38f, damageFactor = 0.45f,
+        collisionTolerance = 8f,
     ),
 
     /**
-     * The lagoon's tank: a crab whose shell grows back if left alone, zigzagging as it comes, which
-     * is hard to keep a gun on, and firing heavy bolts straight ahead.
+     * The lagoon's tank: a crab whose shell grows back if left alone, sidling to and fro across the
+     * player's lane as it comes, and firing heavy bolts straight ahead.
      */
     CRAB(
-        strip = 1, speedX = -1.1f, movement = EnemyMovementType.ZIGZAG, shotVariant = 3,
-        hitPointFactor = 1.25f, damageFactor = 1.2f,
+        strip = 1, speedX = -1.1f, movement = EnemyMovementType.SIDLE, shotVariant = 3,
+        hitPointFactor = 1.15f, damageFactor = 0.9f,
         gun = EnemyGun(3.0f, listOf(Volley(ShotPattern.STRAIGHT, speed = 2.7f))),
         innateShield = 0.55f, shieldRegrowth = 0.3f,
     ),
 
     /**
      * Comes from behind: in from the left edge along the waterline with only its fin showing,
-     * overtaking the bat and leaping forward at its height, turning along its arc. The only enemy
-     * that does not come from ahead, so the only one drawn facing right.
+     * shadowing the bat from below until the fin sinks, and then leaping at its height, turning
+     * along its arc. The only enemy that does not come from ahead, so the only one drawn facing
+     * right.
      */
     SHARK(
         strip = 2,
         speedX = 1.5f,
-        movement = EnemyMovementType.LEAP,
+        movement = EnemyMovementType.STALK,
         shotVariant = 3,
         squad = Squad.FROM_BEHIND,
         hitPointFactor = 1.4f,
@@ -246,12 +266,12 @@ enum class EnemySpecies(
     ),
 
     /**
-     * Hangs on station, drifting into the player's lane, and puffs up to throw a ring of spines, a
+     * Floats in and up and down, stops dead, and throws a ring of spines that kicks it back, a
      * boss's pattern in an ordinary enemy. Slow to fire again, since a ring is eight bolts: at the
      * djinn's pace the puffers filled the frame with spines before the Naga rose.
      */
     PUFFER(
-        strip = 3, speedX = -1.5f, movement = EnemyMovementType.HOVER, shotVariant = 2,
+        strip = 3, speedX = -1.5f, movement = EnemyMovementType.PUFF, shotVariant = 2,
         hitPointFactor = 1.1f, damageFactor = 0.9f,
         gun = EnemyGun(
             4.4f,
@@ -261,12 +281,12 @@ enum class EnemySpecies(
     ),
 
     /**
-     * The Naga's brood: a sea krait weaving in a wide S, turning along it so it swims rather than
-     * slides. Later in the stage some are armed.
+     * The Naga's brood: a sea krait weaving in a wide S that narrows onto the player as it nears,
+     * turning along it so it swims rather than slides. Later in the stage some are armed.
      */
     KRAIT(
-        strip = 4, speedX = -1.7f, movement = EnemyMovementType.SINE, shotVariant = 5,
-        hitPointFactor = 1.0f, damageFactor = 1.1f, collisionTolerance = 6f,
+        strip = 4, speedX = -1.7f, movement = EnemyMovementType.SERPENTINE, shotVariant = 5,
+        hitPointFactor = 1.0f, damageFactor = 1.0f, collisionTolerance = 6f,
         armable = true, canBeShielded = true, facesHeading = true,
     ),
     ;

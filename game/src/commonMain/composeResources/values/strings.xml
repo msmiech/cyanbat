@@ -134,17 +134,18 @@
     <string name="hud_level">Level: %1$d</string>
 
     <!--
-        The combo readout's titles, coldest to hottest; the count follows each one. Only the first
-        is plain text; from the second up the letters burn, so they are capitals.
+        The combo readout's titles, coldest to hottest, beside the count: one fire that starts as a
+        spark, grows until it is a storm, and then leaves the ground for the sky. Only the first is
+        plain text; from the second up they burn, so they are capitals.
     -->
     <string name="combo_cold">Combo:</string>
-    <string name="combo_hot">HOT</string>
-    <string name="combo_blazing">BLAZING</string>
-    <string name="combo_scorching">SCORCHING</string>
-    <string name="combo_inferno">INFERNO</string>
-    <string name="combo_hellfire">HELLFIRE</string>
-    <string name="combo_blue_flame">BLUE FLAME</string>
-    <string name="combo_white_hot">WHITE HOT</string>
+    <string name="combo_spark">SPARK</string>
+    <string name="combo_flame">FLAME</string>
+    <string name="combo_blaze">BLAZE</string>
+    <string name="combo_wildfire">WILDFIRE</string>
+    <string name="combo_firestorm">FIRESTORM</string>
+    <string name="combo_comet">COMET</string>
+    <string name="combo_star">STAR</string>
     <string name="combo_supernova">SUPERNOVA</string>
 
     <!-- Banners, across the run. -->

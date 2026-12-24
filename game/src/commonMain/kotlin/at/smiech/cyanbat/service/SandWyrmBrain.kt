@@ -3,14 +3,19 @@ package at.smiech.cyanbat.service
 import at.smiech.cyanbat.ecs.GunComponent
 import at.smiech.cyanbat.ecs.ShotPattern
 import at.smiech.cyanbat.ecs.Volley
+import at.smiech.cyanbat.util.SAND_WYRM_AFTER_PAIR_BURROW_SECONDS
 import at.smiech.cyanbat.util.SAND_WYRM_BREACH_SPEED
 import at.smiech.cyanbat.util.SAND_WYRM_BURROW_SECONDS
+import at.smiech.cyanbat.util.SAND_WYRM_CHAINED_BURROW_SECONDS
 import at.smiech.cyanbat.util.SAND_WYRM_ENRAGED_BREACH_SPEED
 import at.smiech.cyanbat.util.SAND_WYRM_ENRAGED_BURROW_SECONDS
+import at.smiech.cyanbat.util.SAND_WYRM_ERUPTION_SPEED
+import at.smiech.cyanbat.util.SAND_WYRM_ERUPTION_TELL_SECONDS
 import at.smiech.cyanbat.util.SAND_WYRM_FRAME
 import at.smiech.cyanbat.util.SAND_WYRM_PHASE_2_AT
 import at.smiech.cyanbat.util.SAND_WYRM_PHASE_3_AT
 import at.smiech.cyanbat.util.SAND_WYRM_RING_DAMAGE
+import at.smiech.cyanbat.util.SAND_WYRM_SKIM_SPEED
 import at.smiech.cyanbat.util.SAND_WYRM_SPACING
 import at.smiech.cyanbat.util.SAND_WYRM_SPIT_DAMAGE
 import at.smiech.cyanbat.util.SAND_WYRM_TELL_SECONDS
@@ -39,10 +44,12 @@ import kotlin.math.hypot
  *    it breaches in an arc that tops out at the player's height, spits a fan of three from the top,
  *    and goes back under. Its first breach is a warning, topping out well ahead of the player,
  *    which shows that above an arc is out of reach.
- * 2. **The brood.** From two thirds it spits a ring and an aimed bolt at the top of every arc, and
- *    calls up a wyrmling with every breach.
- * 3. **Enraged.** From one third it stays under for less time, crosses faster, fires denser rings
- *    and wider fans, and calls up two at a time.
+ * 2. **The brood.** From two thirds it breaches in pairs: hardly under before it is up again, and
+ *    then a longer rest. It spits a ring and an aimed bolt at the top of the first arc and the ring
+ *    alone at the second's, and calls up a wyrmling with every pair.
+ * 3. **Enraged.** From one third no two breaches running are alike; see [Breach]. It skims the
+ *    whole width of the frame along the top of the sand, erupts straight up under the bat, and
+ *    leaps faster than ever, with denser rings, wider fans and two wyrmlings at a time.
  *
  * The arc is the engine's own [EnemyMovementType.LEAP], aimed once and then left to gravity, so the
  * head flies exactly as its brood do and anything that forecasts a leap forecasts the wyrm. This
@@ -82,6 +89,15 @@ class SandWyrmBrain(
     /** Where it will come up next, as the x of its head's center, once the tell has begun. */
     var breachX = Float.NaN
         private set
+
+    /** The way up it is on, or will take next. */
+    var breach = Breach.ARC
+        private set
+
+    /**
+     * How many times it has come up in this phase, which picks the next way up; see [breachFor].
+     */
+    private var breachesThisPhase = 0
 
     /** How many times it has come up, so its first can be the warning. */
     private var breaches = 0
@@ -127,7 +143,8 @@ class SandWyrmBrain(
         untilBreach -= deltaTime
         // The spot is picked as the tell starts, as late as possible, so the breach aims at where
         // the player is rather than where they were.
-        if (breachX.isNaN() && untilBreach <= SAND_WYRM_TELL_SECONDS) {
+        if (breachX.isNaN() && untilBreach <= tellSeconds()) {
+            breach = breachFor(phase, breachesThisPhase)
             breachX = chooseBreach()
             bury(breachX)
             untilPlume = 0f
@@ -136,7 +153,9 @@ class SandWyrmBrain(
             untilPlume -= deltaTime
             if (untilPlume <= 0f) {
                 untilPlume += PLUME_GAP_SECONDS
-                factory.createSandPlume(breachX, frameHeight.toFloat(), sheet)
+                // An eruption boils harder: it is coming up right here.
+                val scale = if (breach == Breach.ERUPTION) ERUPTION_PLUME_SCALE else 1f
+                factory.createSandPlume(breachX, frameHeight.toFloat(), sheet, scale = scale)
             }
         }
         if (untilBreach <= 0f) breach()
@@ -145,10 +164,12 @@ class SandWyrmBrain(
     /** Comes up out of the sand where the tell was, calling up its brood from phase 2. */
     private fun breach() {
         breaches++
+        breachesThisPhase++
         burrowed = false
         sawRising = false
         spat = false
         val top = rectOf(headId)?.top ?: return
+        if (breach == Breach.SKIM) return startSkim()
         // A leap whose station is already behind it, so next tick the movement throws it at the
         // player's height and leaves it to gravity.
         world.addComponent(
@@ -162,7 +183,49 @@ class SandWyrmBrain(
         )
         factory.createSandPlume(breachX, frameHeight.toFloat(), sheet, scale = BREACH_PLUME_SCALE)
         breachX = Float.NaN
-        if (phase >= 2) onSummon(if (phase >= 3) 2 else 1)
+        when {
+            phase >= 3 -> onSummon(if (breach == Breach.ARC) 2 else 1)
+            phase == 2 && breach == Breach.ARC -> onSummon(1)
+        }
+    }
+
+    /**
+     * Sets off along the top of the sand from the right edge, half out of it: a leap that never
+     * reaches its station, so it cruises, which eases it up out of the ground to its depth.
+     */
+    private fun startSkim() {
+        world.addComponent(
+            headId,
+            EnemyBehaviorComponent(
+                EnemyMovementType.LEAP,
+                initialY = frameHeight - SKIM_SHOWING,
+                holdX = -Float.MAX_VALUE,
+                baseSpeedX = -SAND_WYRM_SKIM_SPEED,
+            ),
+        )
+        factory.createSandPlume(breachX, frameHeight.toFloat(), sheet, scale = BREACH_PLUME_SCALE)
+        breachX = Float.NaN
+        untilPlume = 0f
+    }
+
+    /**
+     * A tick of skimming: throwing up sand where its head cuts through it, and spitting its fan
+     * from the middle of the frame, until all of it is past the left edge.
+     */
+    private fun skim(deltaTime: Float) {
+        val head = rectOf(headId) ?: return
+        untilPlume -= deltaTime
+        if (untilPlume <= 0f && head.left > 0f) {
+            untilPlume += PLUME_GAP_SECONDS
+            factory.createSandPlume(head.centerX, frameHeight.toFloat(), sheet)
+        }
+        if (!spat && head.centerX < frameWidth * SKIM_SPIT_AT) {
+            spat = true
+            // Its gun's second volley, the fan: a ring from down there would be half in the sand.
+            world.getComponent(headId, GunComponent::class)?.next = 1
+            pullTrigger()
+        }
+        if (isPast(headId) && parts.all { isPast(it) }) goUnder()
     }
 
     /**
@@ -170,13 +233,17 @@ class SandWyrmBrain(
      * whole body is under.
      */
     private fun fly(deltaTime: Float) {
+        if (breach == Breach.SKIM) return skim(deltaTime)
         val vy = world.getComponent(headId, VelocityComponent::class)?.velocity?.y ?: return
         if (vy < 0f) sawRising = true
 
         // The top of the arc: its velocity has turned from climbing to falling.
         if (sawRising && !spat && vy >= 0f) {
             spat = true
-            volleysLeft = world.getComponent(headId, GunComponent::class)?.volleys?.size ?: 0
+            val gun = world.getComponent(headId, GunComponent::class)
+            gun?.next = 0
+            // The second of a pair and an eruption throw the ring alone.
+            volleysLeft = if (breach == Breach.ARC) gun?.volleys?.size ?: 0 else 1
             untilVolley = 0f
         }
         if (volleysLeft > 0) {
@@ -189,12 +256,29 @@ class SandWyrmBrain(
         }
 
         if (sawRising && vy > 0f && isUnder(headId) && parts.all { isUnder(it) }) {
-            burrowed = true
-            untilBreach =
-                if (phase >= 3) SAND_WYRM_ENRAGED_BURROW_SECONDS else SAND_WYRM_BURROW_SECONDS
-            rectOf(headId)?.let { rest(it.top) }
+            goUnder()
         }
     }
+
+    /** Back under, to wait there for as long as the next way up calls for. */
+    private fun goUnder() {
+        burrowed = true
+        untilBreach = when (breachFor(phase, breachesThisPhase)) {
+            Breach.CHAINED -> SAND_WYRM_CHAINED_BURROW_SECONDS
+            Breach.ERUPTION -> SAND_WYRM_ENRAGED_BURROW_SECONDS + ERUPTION_EXTRA_SECONDS
+            else -> when {
+                phase >= 3 -> SAND_WYRM_ENRAGED_BURROW_SECONDS
+                phase == 2 -> SAND_WYRM_AFTER_PAIR_BURROW_SECONDS
+                else -> SAND_WYRM_BURROW_SECONDS
+            }
+        }
+        rectOf(headId)?.let { rest(it.top) }
+    }
+
+    /** How long the sand boils before its next way up. */
+    private fun tellSeconds(): Float =
+        if (breachFor(phase, breachesThisPhase) == Breach.ERUPTION) SAND_WYRM_ERUPTION_TELL_SECONDS
+        else SAND_WYRM_TELL_SECONDS
 
     /**
      * Fires the head's gun on the next tick through its ordinary weapon, whose cadence is set too
@@ -208,6 +292,7 @@ class SandWyrmBrain(
     /** Plays the entrance of phase [next]: its gun. */
     private fun enter(next: Int) {
         phase = next
+        breachesThisPhase = 0
         val gun = gunFor(next)
         world.getComponent(headId, GunComponent::class)?.apply {
             volleys = gun.volleys
@@ -217,8 +302,11 @@ class SandWyrmBrain(
     }
 
     /** How fast a breach crosses the frame in this phase. */
-    private fun breachSpeed(): Float =
-        if (phase >= 3) SAND_WYRM_ENRAGED_BREACH_SPEED else SAND_WYRM_BREACH_SPEED
+    private fun breachSpeed(): Float = when {
+        breach == Breach.ERUPTION -> SAND_WYRM_ERUPTION_SPEED
+        phase >= 3 -> SAND_WYRM_ENRAGED_BREACH_SPEED
+        else -> SAND_WYRM_BREACH_SPEED
+    }
 
     /**
      * Where to come up so the arc's top lands on the bat: ahead of it by as far as the head travels
@@ -226,10 +314,13 @@ class SandWyrmBrain(
      * frame's edges, so the whole arc is seen.
      */
     private fun chooseBreach(): Float {
+        if (breach == Breach.SKIM) return frameWidth - BREACH_EDGE_MARGIN
         val bat = batCenterX() ?: (frameWidth / 3f)
         val reach = breachSpeed() * LEAP_FORWARD * TICKS_TO_APEX
         val warning = if (breaches == 0) WARNING_LEAD else 0f
-        return (bat + reach + warning).coerceIn(BREACH_MIN_X, frameWidth - BREACH_EDGE_MARGIN)
+        // An eruption goes for a bat hugging the left edge too; an arc from there would not show.
+        val least = if (breach == Breach.ERUPTION) ERUPTION_MIN_X else BREACH_MIN_X
+        return (bat + reach + warning).coerceIn(least, frameWidth - BREACH_EDGE_MARGIN)
     }
 
     /** The living bat's center x, or null. */
@@ -365,9 +456,27 @@ class SandWyrmBrain(
     private fun isUnder(id: EntityId): Boolean =
         (rectOf(id)?.top ?: Float.MAX_VALUE) > frameHeight + UNDER_MARGIN
 
+    /** Whether part [id] is wholly past the left edge, where a skim ends. */
+    private fun isPast(id: EntityId): Boolean = (rectOf(id)?.right ?: -Float.MAX_VALUE) < 0f
+
     /** Part [id]'s box, or null once it is gone. */
     private fun rectOf(id: EntityId): Rect? =
         world.getComponent(id, TransformComponent::class)?.rect
+
+    /** The ways it comes up out of the sand, which the phases tell apart; see [breachFor]. */
+    enum class Breach {
+        /** A leap over in an arc that tops out at the bat. */
+        ARC,
+
+        /** The second arc of a pair, almost on the heels of the first. */
+        CHAINED,
+
+        /** Along the top of the sand from one side of the frame to the other. */
+        SKIM,
+
+        /** Straight up under the bat, and straight back down. */
+        ERUPTION,
+    }
 
     companion object {
         private const val FRAME = SAND_WYRM_FRAME.toFloat()
@@ -388,6 +497,17 @@ class SandWyrmBrain(
         /** Seconds between the sprays the tell throws up, and how much bigger the breach's own is. */
         private const val PLUME_GAP_SECONDS = 0.16f
         private const val BREACH_PLUME_SCALE = 1.5f
+        private const val ERUPTION_PLUME_SCALE = 1.4f
+
+        /** How much longer it is under before an eruption, whose tell is longer than its burrow. */
+        private const val ERUPTION_EXTRA_SECONDS = 0.4f
+
+        /** The furthest left an eruption comes up. */
+        private const val ERUPTION_MIN_X = 40f
+
+        /** How much of its head a skim shows above the bottom edge, and where in it, it spits. */
+        private const val SKIM_SHOWING = 40f
+        private const val SKIM_SPIT_AT = 0.62f
 
         /** Seconds between the volleys spat at the top of one arc. */
         private const val VOLLEY_GAP_SECONDS = 0.22f
@@ -457,6 +577,18 @@ class SandWyrmBrain(
                 ),
             ),
         )
+
+        /**
+         * The way it comes up in [phase], having come up [count] times in it: arcs alone, then arcs
+         * in pairs, then a skim, an eruption and an arc by turns.
+         */
+        fun breachFor(phase: Int, count: Int): Breach = when {
+            phase >= 3 -> ENRAGED_BREACHES[count % ENRAGED_BREACHES.size]
+            phase == 2 && count % 2 == 1 -> Breach.CHAINED
+            else -> Breach.ARC
+        }
+
+        private val ENRAGED_BREACHES = listOf(Breach.SKIM, Breach.ERUPTION, Breach.ARC)
 
         /** Its gun in [phase]. */
         fun gunFor(phase: Int): EnemyGun = when {

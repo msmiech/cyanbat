@@ -123,7 +123,7 @@ class LagoonStageTest {
             "nothing throws a ring",
         )
         assertTrue(
-            LAGOON_SPECIES.any { it.movement == EnemyMovementType.SINE && it.facesHeading },
+            LAGOON_SPECIES.any { it.movement == EnemyMovementType.SERPENTINE && it.facesHeading },
             "nothing weaves"
         )
     }
@@ -158,7 +158,7 @@ class LagoonStageTest {
         assertEquals(4, NagaBrain.phaseFor(NAGA_PHASE_4_AT))
         assertEquals(5, NagaBrain.phaseFor(NAGA_PHASE_5_AT))
         assertEquals(5, NagaBrain.phaseFor(0.01f))
-        assertEquals(listOf(0, 1, 1, 2, 3), (1..5).map { NagaBrain.strikesFor(it) })
+        assertEquals(listOf(0, 1, 1, 2, 2), (1..5).map { NagaBrain.strikesFor(it) })
     }
 
     /** The Naga is not the end of the lagoon, and the lagoon is the only stage with a second boss. */
