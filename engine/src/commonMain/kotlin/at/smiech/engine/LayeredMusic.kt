@@ -44,6 +44,16 @@ interface LayeredMusic {
      */
     fun setMuffle(amount: Float)
 
+    /**
+     * Has the other layers give way each time the layer [by] strikes, and swell back as its note
+     * rings on: the pump of dance music, which makes room for a heavy bass and lets it be felt even
+     * where a small speaker cannot play it. Only while [by] is heard, and as much as it is.
+     *
+     * @param depths how far each layer dips at the height of a strike, from 0 (not at all) to 1 (to
+     *   silence), one for every layer. What it says of [by] itself is ignored.
+     */
+    fun setPump(by: Int, depths: List<Float>)
+
     /** The overall level, 0 to 1. Glides like [setMuffle]. */
     fun setVolume(volume: Float)
 

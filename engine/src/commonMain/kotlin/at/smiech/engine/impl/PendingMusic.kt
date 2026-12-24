@@ -17,6 +17,9 @@ class PendingLayeredMusic(override val layerCount: Int) : LayeredMusic {
     private var music: LayeredMusic? = null
     private val levels = FloatArray(layerCount)
     private var muffle = 0f
+
+    /** The layer the others give way to and by how much, once there is one; see [setPump]. */
+    private var pump: Pair<Int, List<Float>>? = null
     private var volume = 1f
     private var playing = false
     private var disposed = false
@@ -39,6 +42,7 @@ class PendingLayeredMusic(override val layerCount: Int) : LayeredMusic {
             arrived.setLayerLevel(layer, levels[layer], Quantum.IMMEDIATE, fadeBeats = 0f)
         }
         arrived.setMuffle(muffle)
+        pump?.let { (by, depths) -> arrived.setPump(by, depths) }
         arrived.setVolume(volume)
         if (playing) arrived.play()
         music = arrived
@@ -63,6 +67,11 @@ class PendingLayeredMusic(override val layerCount: Int) : LayeredMusic {
     override fun setMuffle(amount: Float) {
         muffle = amount
         music?.setMuffle(amount)
+    }
+
+    override fun setPump(by: Int, depths: List<Float>) {
+        pump = by to depths
+        music?.setPump(by, depths)
     }
 
     override fun setVolume(volume: Float) {
