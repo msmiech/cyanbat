@@ -7,12 +7,18 @@ import at.smiech.engine.MusicGrid
 import at.smiech.engine.Sound
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import javax.sound.sampled.AudioFormat
 import javax.sound.sampled.AudioSystem
 import javax.sound.sampled.Clip
 import javax.sound.sampled.FloatControl
 import kotlin.math.log10
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 /**
  * Desktop [Audio] built on javax.sound.sampled.
@@ -20,17 +26,31 @@ import kotlin.math.log10
  * Sounds go through AudioSystem, which decodes the effects' plain PCM WAVs itself. Music is decoded
  * by the shared [StemMixer] instead; see [Audio.newMusic] and [Audio.newLayeredMusic].
  *
+ * The effects are played on a thread of their own, since a sound device can take most of a second
+ * to wake up for the first of them; see [QueuedSound].
+ *
  * @param assetStream opens an asset by filename; each call must return a fresh stream, since
  *   decoding consumes it.
  */
 class DesktopAudio(private val assetStream: (String) -> InputStream) : Audio {
+    /** Plays the effects. Whatever it is asked once this is disposed of is dropped. */
+    private val effects = ThreadPoolExecutor(
+        1,
+        1,
+        0L,
+        TimeUnit.MILLISECONDS,
+        LinkedBlockingQueue(),
+        { work -> Thread(work, "cyanbat-effects").apply { isDaemon = true } },
+        ThreadPoolExecutor.DiscardPolicy(),
+    )
     private val sounds = mutableListOf<Sound>()
     private val layered = mutableListOf<LayeredMusic>()
 
     override fun newMusic(filename: String): Music = TrackMusic.of(clip(filename), ::play)
 
     override fun newSound(filename: String): Sound =
-        DesktopSound(decodeToPcm(assetStream(filename))).also { sounds.add(it) }
+        QueuedSound(DesktopSound(decodeToPcm(assetStream(filename)))) { effects.execute(it) }
+            .also { sounds.add(it) }
 
     override fun newLayeredMusic(stems: List<String>, grid: MusicGrid): LayeredMusic =
         play(StemMixer(stems.map(::clip), grid))
@@ -41,6 +61,8 @@ class DesktopAudio(private val assetStream: (String) -> InputStream) : Audio {
         layered.toList().forEach { it.dispose() }
         sounds.clear()
         layered.clear()
+        // Once it has let go of the sounds.
+        effects.shutdown()
     }
 
     private fun clip(name: String): ImaAdpcmClip =
@@ -51,7 +73,11 @@ class DesktopAudio(private val assetStream: (String) -> InputStream) : Audio {
 }
 
 /** Decoded PCM audio, held in memory. */
-internal class PcmBuffer(val format: AudioFormat, val bytes: ByteArray)
+internal class PcmBuffer(val format: AudioFormat, val bytes: ByteArray) {
+    /** How long it plays. */
+    val length: Duration
+        get() = (bytes.size / format.frameSize / format.frameRate.toDouble()).seconds
+}
 
 /** Reads [source] through the SPI chain and converts it to plain signed PCM. */
 internal fun decodeToPcm(source: InputStream): PcmBuffer {
@@ -89,66 +115,82 @@ internal fun setLineVolume(control: FloatControl?, volume: Float) {
 }
 
 /**
- * A short effect, decoded up front and replayed from a [Clip]. Silent while no line is available.
+ * A short effect, decoded up front and replayed from [Clip]s. Silent while no line is available.
  *
- * Played on the game's thread, so nothing a sound device does may throw out of it: a clip that
- * fails, as one can once the system's output has changed under it, is let go of, and another is
- * opened, at most every [REOPEN_MILLIS], on the next play. One that could not be opened as the run
- * started is opened that way too, once a device takes it.
+ * Played over itself, it takes another clip ([SoundCopies]). One clip cannot start over while it is
+ * heard: it hands a short effect to the device whole, waits for the last of it to sound and then
+ * stops, and with it whatever was asked of it in the meantime, which lost every second hit or kill
+ * in quick succession.
+ *
+ * Played one after another on the effects' thread, and nothing a sound device does may throw out of
+ * it: a clip that fails, as one can once the system's output has changed under it, is let go of,
+ * and another is opened on the next play. Once one could not be opened, whether as the run started
+ * or since, the next try is [REOPEN] away.
+ *
+ * @param newClip a clip on the system's output, yet to be opened.
  */
-internal class DesktopSound(private val pcm: PcmBuffer) : Sound {
-    private var clip: Clip? = open()
+internal class DesktopSound(
+    private val pcm: PcmBuffer,
+    private val clock: TimeSource = TimeSource.Monotonic,
+    private val newClip: () -> Clip = AudioSystem::getClip,
+) : Sound {
+    /** When [open] may be tried again; null until it has failed. */
+    private var reopenAt: TimeMark? = null
 
-    /** When [play] may next try to open a clip, from [System.nanoTime]. */
-    private var reopenAt = 0L
-
-    private var disposed = false
+    private val clips = SoundCopies({ pcm.length }, clock, Clip::isRunning, ::open)
 
     override fun play(volume: Float) {
-        if (disposed) return
-        val c = clip ?: reopen() ?: return
+        val clip = clips.next() ?: return
         try {
-            if (c.isControlSupported(FloatControl.Type.MASTER_GAIN)) {
-                setLineVolume(c.getControl(FloatControl.Type.MASTER_GAIN) as? FloatControl, volume)
+            if (clip.isControlSupported(FloatControl.Type.MASTER_GAIN)) {
+                val gain = clip.getControl(FloatControl.Type.MASTER_GAIN) as? FloatControl
+                setLineVolume(gain, volume)
             }
-            c.framePosition = 0
-            c.start()
+            clip.framePosition = 0
+            clip.start()
         } catch (exc: Exception) {
             System.err.println("CyanBat: sound effect failed, reopening - $exc")
-            c.close()
-            clip = null
+            clip.close()
+            clips.remove(clip)
             SoundDevices.lineFailed()
         }
     }
 
-    private fun reopen(): Clip? {
-        val now = System.nanoTime()
-        if (now < reopenAt) return null
-        reopenAt = now + TimeUnit.MILLISECONDS.toNanos(REOPEN_MILLIS)
-        return open().also { clip = it }
-    }
-
     private fun open(): Clip? {
+        if (reopenAt?.hasPassedNow() == false) return null
         var opened: Clip? = null
         return try {
-            opened = AudioSystem.getClip()
+            opened = newClip()
             opened.open(pcm.format, pcm.bytes, 0, pcm.bytes.size)
             opened
         } catch (_: Exception) {
             opened?.close()
+            reopenAt = clock.markNow() + REOPEN
             SoundDevices.lineFailed()
             null
         }
     }
 
+    /**
+     * Stops what is still heard and gives it a moment before closing it. Closing holds the device's
+     * lock while it waits for the clip's thread to end, and a clip cut off mid-sound needs that lock
+     * to end: two seconds go by for each, in which nothing else can open a line.
+     */
     override fun dispose() {
-        disposed = true
-        clip?.close()
-        clip = null
+        val open = clips.close()
+        val heard = open.filter { it.isRunning }
+        heard.forEach { it.stop() }
+        if (heard.isNotEmpty()) Thread.sleep(STOP_MILLIS)
+        open.forEach { it.close() }
     }
 
-    private companion object {
-        /** The least time between two tries at opening a clip, which costs the game's thread. */
-        const val REOPEN_MILLIS = 2_000L
+    companion object {
+        /**
+         * The least time between two tries at opening a clip, which keeps the other effects waiting.
+         */
+        val REOPEN = 2.seconds
+
+        /** Long enough for a stopped clip's thread to notice. */
+        private const val STOP_MILLIS = 30L
     }
 }

@@ -21,6 +21,9 @@ import at.smiech.engine.Haptics
  * common kernels have one for the DualSense and DualShock 4 (`hid-playstation`, `hid-sony`) and for
  * Xbox One and Series pads over Bluetooth (`hid-microsoft`).
  *
+ * The vibrating is asked for on a thread of its own, since the system can take several frames to
+ * answer; see [serviceThread].
+ *
  * @param controllerInUse the id of the [InputDevice] the player last used, or null for the
  *   touchscreen.
  */
@@ -35,13 +38,19 @@ class AndroidHaptics(
         context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
     }
 
+    private val thread = serviceThread("cyanbat-haptics")
+
     override fun vibrate(durationMillis: Long) {
-        val effect =
-            VibrationEffect.createOneShot(durationMillis, VibrationEffect.DEFAULT_AMPLITUDE)
-        // Looked up on every call, because the controller may have been switched off or unpaired
-        // since; then the id finds nothing and the phone vibrates instead.
-        val controller = controllerInUse()?.let(InputDevice::getDevice)
-        if (controller == null || !controller.rumble(effect)) vibrator.vibrate(effect)
+        // Read here, because the game's thread is the one that sets it.
+        val inUse = controllerInUse()
+        thread.execute {
+            val effect =
+                VibrationEffect.createOneShot(durationMillis, VibrationEffect.DEFAULT_AMPLITUDE)
+            // Looked up on every call, because the controller may have been switched off or
+            // unpaired since; then the id finds nothing and the phone vibrates instead.
+            val controller = inUse?.let(InputDevice::getDevice)
+            if (controller == null || !controller.rumble(effect)) vibrator.vibrate(effect)
+        }
     }
 }
 

@@ -6,10 +6,9 @@ import at.smiech.engine.Sound
 /**
  * Plays a run's sound effects: only while sounds are on, and never one too soon after itself.
  *
- * A fan of shots into a swarm can land five hits on one tick, and the platforms disagree about a
- * sound played over itself: Android's SoundPool stacks the copies, which then clip, while the
- * desktop's clip starts over. Holding each effect to its [SoundEffect.gapSeconds] makes them agree
- * and keeps a busy moment from becoming a wall of noise.
+ * A fan of shots into a swarm can land five hits on one tick, and every platform stacks the copies
+ * of a sound played over itself, which then clip. Holding each effect to its
+ * [SoundEffect.gapSeconds] keeps a busy moment from becoming a wall of noise.
  *
  * The gaps are measured on a clock that only moves as the run [advance]s it, so pausing holds it.
  *
