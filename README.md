@@ -170,10 +170,12 @@ Kills earn experience, and every level up offers three power-ups to pick from. M
 bat's gun or toughen its hide; three give it weapons of its own, each working while you dodge.
 Guardian Orbs circle the bat and strike whatever they meet, one more with every pick; Rapid Fire
 turns them faster, and Heavy Rounds, which makes the bat's shots bigger as well as harder, makes the
-orbs bigger too and widens their ring. A Charged Trail draws the bat's wake out longer and shocks
-whatever flies into it. A Frost Beam goes off every few seconds at a random enemy and freezes every
-ordinary one along its line, turning them blue and harmless until they thaw - though never a boss or
-an elite.
+orbs bigger too and widens their ring. The heavier and faster a hit, the further it throws the
+pieces, and once built up it bounces an enemy back. A Charged Trail draws the bat's wake out longer
+and shocks whatever flies into it, and the shock leaps on to a second enemy nearby. A Frost Beam
+goes off every few seconds at a random enemy and freezes every ordinary one along its line, turning
+them blue, harmless and brittle, so every hit takes more off them, until they thaw - though never a
+boss or an elite.
 
 ## 🎮 Controls
 

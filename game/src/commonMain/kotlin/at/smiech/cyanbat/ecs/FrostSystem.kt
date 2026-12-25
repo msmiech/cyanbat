@@ -1,10 +1,15 @@
 package at.smiech.cyanbat.ecs
 
+import at.smiech.cyanbat.util.FROST_BEAM_CORE_COLOR
+import at.smiech.cyanbat.util.FROST_BEAM_EDGE_COLOR
+import at.smiech.cyanbat.util.FROST_BEAM_GLOW_COLOR
 import at.smiech.cyanbat.util.FROST_DRIFT
 import at.smiech.cyanbat.util.FROST_THAW_SECONDS
 import at.smiech.cyanbat.util.FROST_TINT
 import at.smiech.engine.EngineColors
+import at.smiech.engine.Graphics
 import at.smiech.engine.Input
+import at.smiech.engine.Pixmap
 import at.smiech.engine.ecs.Component
 import at.smiech.engine.ecs.ComponentMapper
 import at.smiech.engine.ecs.EntityId
@@ -13,6 +18,8 @@ import at.smiech.engine.ecs.PaceComponent
 import at.smiech.engine.ecs.TintComponent
 import at.smiech.engine.ecs.TransformComponent
 import at.smiech.engine.ecs.World
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * How long an enemy has left frozen; see [FrostSystem]. Zero when not frozen: disarmed rather than
@@ -21,6 +28,10 @@ import at.smiech.engine.ecs.World
 class FrostComponent(var seconds: Float = 0f) : Component {
     /** Whether any freeze is left. */
     val frozen: Boolean get() = seconds > 0f
+
+    /** How long it has been frozen, for the ice to grow over; see [FrostSystem.ice]. */
+    var age = 0f
+        internal set
 }
 
 /**
@@ -48,6 +59,25 @@ class FrostSystem(
     private lateinit var paces: ComponentMapper<PaceComponent>
     private lateinit var tints: ComponentMapper<TintComponent>
 
+    /** The ice as painted, by the size of what is in it and how far it has grown. */
+    private val ices = HashMap<Int, Pixmap>()
+
+    /**
+     * The ice on whatever is frozen: crystals grown up round its feet and out of its back, that
+     * shrink away as it thaws. It only draws; add it straight over the sprites, and under a dark
+     * stage's dark, which it is lit in with them.
+     */
+    val ice: GameSystem = object : GameSystem() {
+        override fun update(world: World, deltaTime: Float, input: Input?) = Unit
+        override fun draw(world: World, graphics: Graphics) {
+            world.forEach(frosts, transforms) { id ->
+                val frost = frosts.require(id)
+                if (!frost.frozen) return@forEach
+                drawIce(graphics, transforms.require(id), frost, world.interpolation)
+            }
+        }
+    }
+
     override fun onAttach(world: World) {
         frosts = world.mapper(FrostComponent::class)
         transforms = world.mapper(TransformComponent::class)
@@ -61,6 +91,7 @@ class FrostSystem(
             if (!frost.frozen) return@forEach
 
             frost.seconds -= deltaTime
+            frost.age += deltaTime
             if (frost.seconds <= 0f) {
                 frost.seconds = 0f
                 tints[id]?.color = 0
@@ -84,7 +115,94 @@ class FrostSystem(
         }
     }
 
+    private fun drawIce(
+        graphics: Graphics,
+        transform: TransformComponent,
+        frost: FrostComponent,
+        interpolation: Float
+    ) {
+        val rect = transform.rect
+        val left = rect.left + transform.drawOffsetX(interpolation)
+        val top = rect.top + transform.drawOffsetY(interpolation)
+        val grown = minOf(1f, frost.age / ICE_GROWS_SECONDS, frost.seconds / FROST_THAW_SECONDS)
+        // Grown in steps, a picture each, so ice is one blit and not a row of light at a time.
+        val step = (grown * ICE_STEPS).roundToInt()
+        if (step == 0) return
+        val width = rect.width.roundToInt()
+        val height = rect.height.roundToInt()
+        val picture = ices.getOrPut((width shl 16) or (height shl 4) or step) {
+            paintIce(graphics, width, height, step / ICE_STEPS.toFloat())
+        }
+        graphics.drawPixmap(
+            picture,
+            (left + (width - picture.width) / 2f).roundToInt(),
+            (top + (height - picture.height) / 2f).roundToInt(),
+        )
+    }
+
+    /** The ice on something [width] by [height], [grown] of the way, 0..1, with room round it. */
+    private fun paintIce(graphics: Graphics, width: Int, height: Int, grown: Float): Pixmap {
+        val room = height / 2 + ICE_ROOM
+        val across = width + 2 * room
+        val down = height + 2 * room
+        val pixels = IntArray(across * down)
+        fun put(x: Int, y: Int, color: Int) {
+            if (x in 0 until across && y in 0 until down) pixels[y * across + x] = color
+        }
+        for (crystal in CRYSTALS) {
+            val length = (crystal.length * grown * height).roundToInt()
+            if (length < 2) continue
+            val footX = room + crystal.x * width
+            val footY = room + crystal.y * height
+            // A row at a time from the foot to the point, leaning as it goes: a dark edge, a pale
+            // face and a glint down the side the light comes from.
+            for (row in 0 until length) {
+                val up = row / length.toFloat()
+                val half = (crystal.width * grown * (1f - abs(up - 0.25f) / 0.75f))
+                    .roundToInt().coerceAtLeast(if (row == length - 1) 0 else 1)
+                val middle = (footX + crystal.lean * row).roundToInt()
+                val y = (footY + if (crystal.down) row.toFloat() else -row.toFloat()).roundToInt()
+                for (x in middle - half..middle + half) {
+                    val edge = x == middle - half || x == middle + half
+                    put(x, y, if (edge) FROST_BEAM_EDGE_COLOR else FROST_BEAM_GLOW_COLOR)
+                }
+                if (half >= 1) put(middle - half + 1, y, FROST_BEAM_CORE_COLOR)
+            }
+        }
+        return graphics.newPixmap(across, down, pixels)
+    }
+
+    /**
+     * A crystal of the ice: where on the box its foot is, how long it is against the box's height,
+     * how thick in frame pixels, how far it leans each row, and whether it hangs.
+     */
+    private class Crystal(
+        val x: Float,
+        val y: Float,
+        val length: Float,
+        val width: Float,
+        val lean: Float,
+        val down: Boolean = false,
+    )
+
     companion object {
+        private const val ICE_GROWS_SECONDS = 0.12f
+
+        /** How many sizes ice grows through, and the room its points get past the creature. */
+        private const val ICE_STEPS = 6
+        private const val ICE_ROOM = 4
+
+        /** Off its feet, its flanks and its back, and none across its face, so it is still seen. */
+        private val CRYSTALS = listOf(
+            Crystal(0.30f, 0.98f, 0.36f, 2.4f, -0.45f),
+            Crystal(0.72f, 0.98f, 0.42f, 2.6f, 0.4f),
+            Crystal(0.52f, 1.02f, 0.28f, 2.2f, 0.05f),
+            Crystal(0.62f, 0.28f, 0.34f, 2.2f, 0.3f),
+            Crystal(0.42f, 0.24f, 0.22f, 1.6f, -0.25f),
+            Crystal(0.60f, 0.98f, 0.26f, 1.6f, 0.05f, down = true),
+            Crystal(0.40f, 0.98f, 0.18f, 1.4f, 0f, down = true),
+        )
+
         /**
          * Freezes [id] for [seconds], or leaves it frozen longer if it already is: a second beam
          * never cuts a freeze short.
@@ -94,6 +212,7 @@ class FrostSystem(
         fun freeze(world: World, id: EntityId, seconds: Float) {
             val frost = world.getComponent(id, FrostComponent::class)
                 ?: FrostComponent().also { world.addComponent(id, it) }
+            if (!frost.frozen) frost.age = 0f
             frost.seconds = maxOf(frost.seconds, seconds)
             world.getComponent(id, PaceComponent::class)?.apply {
                 motion = 0f

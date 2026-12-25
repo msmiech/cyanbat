@@ -113,70 +113,135 @@ class Wreckage(
     }
 
     /**
-     * A blow at ([x], [y]), flying ([dirX], [dirY]), lands on [id]: it burns a mark where it struck
-     * and knocks chips of the thing back the way it came, with sparks of the shot's own [color].
+     * [blow] lands on [id]: it burns a mark where it struck and knocks chips of the thing loose,
+     * with sparks of the weapon's own [color]. A few come back the way it came; the rest go on with
+     * it, as fast as its force drives them, and the harder it lands the more there are.
      * [heavy] is a critical, which digs deeper and knocks off more.
      *
-     * What bleeds, bleeds: some of it back at the shooter, more of it out the far side.
+     * What bleeds, bleeds: some of it back at the shooter, more of it out the far side. What is
+     * [frozen] chips like the ice it is in.
      *
-     * [marks] is off for a blow that did not get through, which only sparks.
+     * [marks] is off for a blow that did not get through, which only sparks, all of it thrown back.
      */
     fun strike(
         id: EntityId,
-        x: Float,
-        y: Float,
-        dirX: Float,
-        dirY: Float,
+        blow: Blow,
         color: Int,
         heavy: Boolean,
         marks: Boolean = true,
+        frozen: Boolean = false,
     ) {
         val hot = EngineColors.lerp(color, EngineColors.WHITE, 0.6f)
-        val solid = scars.strike(world, id, x, y, dirX, dirY, if (heavy) 3 else 2, hot, marks)
-        val speed = hypot(dirX, dirY)
-        val backX = if (speed > 0f) -dirX / speed else 0f
-        val backY = if (speed > 0f) -dirY / speed else -1f
+        val alongX = blow.alongX
+        val alongY = blow.alongY
+        val solid = scars.strike(
+            world, id, blow.x, blow.y, alongX, alongY, if (heavy) 3 else 2, hot, marks
+        )
+        val x = scars.struckX
+        val y = scars.struckY
+        // What a blow heavier than a plain shot's knocks off on top.
+        val more = (blow.force - 1f).coerceAtLeast(0f)
         if (marks && solid) {
-            repeat(if (heavy) 7 else 4) {
-                val push = 50f + 90f * random.nextFloat()
+            repeat((if (heavy) 7 else 4) + (2f * more).toInt()) { chip ->
+                val push = if (chip % 3 == 0) -(50f + 90f * random.nextFloat())
+                else THROUGH * blow.force * (0.5f + random.nextFloat())
                 debris.throwBit(
-                    CHIP, scars.struckX, scars.struckY,
-                    DRIFT + backX * push + around(45f), backY * push - 45f + around(45f),
-                    if (random.nextInt(3) == 0) 3f else 2f, scars.struckColor
+                    CHIP, x, y,
+                    DRIFT + alongX * push + around(45f), alongY * push - 45f + around(45f),
+                    if (random.nextInt(3) == 0) 3f else 2f,
+                    if (frozen && chip % 2 == 0) FROST_LIGHT_COLOR else scars.struckColor
+                )
+            }
+            // The ice cracks off it all round, which is what brittle looks like.
+            if (frozen) repeat(6) {
+                debris.throwBit(
+                    CHIP, x, y,
+                    DRIFT + alongX * 60f + around(110f), alongY * 60f - 40f + around(90f),
+                    2f + 2f * random.nextFloat(), FROST_LIGHT_COLOR
                 )
             }
         }
-        if (marks) {
-            bloodOf(id)?.let { spurt(it, scars.struckX, scars.struckY, -backX, -backY, heavy) }
-        }
-        repeat(if (heavy) 8 else 4) {
-            val push = 90f + 130f * random.nextFloat()
+        if (marks) bloodOf(id)?.let { spurt(it, x, y, alongX, alongY, heavy, blow.force) }
+        repeat((if (heavy) 8 else 4) + (2f * more).toInt()) { spark ->
+            val push = (90f + 130f * random.nextFloat()) * sqrt(blow.force.coerceAtLeast(1f))
+            val way = if (marks && spark % 2 == 0) 1f else -1f
             debris.throwBit(
-                SPARK, scars.struckX, scars.struckY,
-                DRIFT + backX * push + around(90f), backY * push + around(90f),
-                1f, hot, color
+                SPARK, x, y,
+                DRIFT + alongX * way * push + around(80f), alongY * way * push + around(80f),
+                if (more > 1f && spark % 3 == 0) 2f else 1f, hot, color
             )
         }
     }
 
-    /** A wound opened at ([x], [y]) by a blow flying ([alongX], [alongY]), a length of one. */
+    /**
+     * A wound opened at ([x], [y]) by a blow going ([alongX], [alongY]), a length of one, at
+     * [force].
+     */
     private fun spurt(
         blood: Blood,
         x: Float,
         y: Float,
         alongX: Float,
         alongY: Float,
-        heavy: Boolean
+        heavy: Boolean,
+        force: Float = 1f,
     ) {
+        val out = 130f * (0.6f + 0.4f * force)
         repeat(if (heavy) 9 else 4) { drop ->
             // Every third comes back out the way the shot went in.
-            val push = (if (drop % 3 == 0) -60f else 130f) * (0.4f + 0.9f * random.nextFloat())
+            val push = (if (drop % 3 == 0) -60f else out) * (0.4f + 0.9f * random.nextFloat())
             debris.throwBit(
                 BLOOD, x, y, DRIFT + alongX * push + around(35f), alongY * push - 30f + around(40f),
                 dropSize(), if (random.nextInt(4) == 0) blood.shade else blood.color
             )
         }
         debris.throwBit(MIST, x, y, DRIFT + alongX * 30f, alongY * 30f, 3f, blood.color)
+    }
+
+    /**
+     * The sparks a heavy shot leaves in the air behind it, more and brighter the heavier it is.
+     * They hang where it has been rather than follow it.
+     */
+    fun shed(shot: Rect, alongX: Float, alongY: Float, weight: Float, color: Int) {
+        if (random.nextFloat() > (weight - 1f) * SHEDS) return
+        val back = shot.width * (0.2f + 0.3f * random.nextFloat())
+        debris.throwBit(
+            MOTE,
+            shot.centerX - alongX * back + around(2f),
+            shot.centerY - alongY * back + around(shot.height * 0.25f),
+            DRIFT + alongX * 60f + around(14f), alongY * 60f + around(26f),
+            if (random.nextInt(4) == 0) 2f else 1f,
+            EngineColors.lerp(color, EngineColors.WHITE, 0.6f), color
+        )
+    }
+
+    /**
+     * Frost shaken out of the air along a beam from ([fromX], [fromY]) to ([toX], [toY]): flakes
+     * that sink off it as it goes.
+     */
+    fun snow(fromX: Float, fromY: Float, toX: Float, toY: Float) {
+        val length = hypot(toX - fromX, toY - fromY)
+        repeat((length / FLAKES_APART).toInt()) { flake ->
+            val along = (flake + random.nextFloat()) * FLAKES_APART / length
+            debris.throwBit(
+                FLAKE, fromX + (toX - fromX) * along, fromY + (toY - fromY) * along,
+                DRIFT + around(28f), around(30f), if (random.nextInt(3) == 0) 2f else 1f,
+                EngineColors.WHITE, FROST_LIGHT_COLOR
+            )
+        }
+    }
+
+    /** The ice breaking off [id] as it comes free. */
+    fun thaw(id: EntityId) {
+        val rect = world.getComponent(id, TransformComponent::class)?.rect ?: return
+        repeat(8) {
+            debris.throwBit(
+                CHIP, within(rect.left, rect.width), rect.top + rect.height * (0.4f + 0.6f *
+                        random.nextFloat()),
+                DRIFT + around(45f), -20f + around(30f), 1f + 2f * random.nextFloat(),
+                FROST_LIGHT_COLOR
+            )
+        }
     }
 
     /** What [id] bleeds; null if there is none in it, or the player would rather not see any. */
@@ -213,8 +278,9 @@ class Wreckage(
 
     /**
      * [id] coming apart in a burst: a creature into its parts, blood, sparks and smoke, a rock into
-     * blocks and rubble that fall and dust that hangs. Whatever broke it was flying ([dirX],
-     * [dirY]), and carries the pieces with it.
+     * blocks and rubble that fall and dust that hangs. The [blow] that broke it carries the pieces
+     * on with it, by its force against the weight of the thing: a plain shot leaves a burst that
+     * leans the way it flew, and a heavy one blows everything out of the far side.
      *
      * The bigger the thing, the heavier: more of it, thrown wider, and what lies about it is thrown
      * up again by the blast.
@@ -224,8 +290,7 @@ class Wreckage(
      */
     fun shatter(
         id: EntityId,
-        dirX: Float,
-        dirY: Float,
+        blow: Blow,
         frozen: Boolean = false,
         share: Float = 1f,
     ) {
@@ -234,11 +299,11 @@ class Wreckage(
         // Scenery relit by the hour breaks up in the light it is mostly showing.
         val relit = world.getComponent(id, CrossfadeComponent::class)?.takeIf { it.alpha >= 0.5f }
         val sprite = if (relit != null) drawn.copy(srcY = relit.srcY) else drawn
-        val speed = hypot(dirX, dirY)
-        val alongX = if (speed > 0f) dirX / speed * CARRY else 0f
-        val alongY = if (speed > 0f) dirY / speed * CARRY else 0f
+        val carry = CARRY * blow.force / sqrt(sizeOf(rect))
+        val alongX = blow.alongX * carry
+        val alongY = blow.alongY * carry
         if (world.getComponent(id, CollisionComponent::class)?.group == CollisionGroup.OBSTACLE) {
-            crumble(rect, sprite, alongX, alongY)
+            crumble(rect, sprite, blow, alongX, alongY)
         } else {
             burst(id, rect, sprite, alongX, alongY, share)
             if (frozen) splinter(rect, alongX, alongY)
@@ -267,19 +332,27 @@ class Wreckage(
         val size = sizeOf(rect)
         // It had somewhere to be, and some of that goes on without it.
         val going = world.getComponent(id, VelocityComponent::class)?.velocity
-        val onX = DRIFT + alongX + (going?.x ?: 0f) / TICK_INITIAL * MOMENTUM
-        val onY = alongY + (going?.y ?: 0f) / TICK_INITIAL * MOMENTUM
+        val onX = DRIFT + (going?.x ?: 0f) / TICK_INITIAL * MOMENTUM
+        val onY = (going?.y ?: 0f) / TICK_INITIAL * MOMENTUM
         world.getComponent(id, AnatomyComponent::class)?.let { body ->
-            dismember(body, rect, sprite, onX, onY, speed = 85f + 35f * size)
+            dismember(body, rect, sprite, onX, onY, alongX, alongY, speed = 85f + 35f * size)
         }
-        bloodOf(id)?.let { gush(it, rect, onX, onY, size, share) }
-        fire(rect.centerX, rect.centerY, size * share, sparks = (10 * size * share).toInt())
+        bloodOf(id)?.let { gush(it, rect, onX, onY, alongX, alongY, size, share) }
+        fire(
+            rect.centerX,
+            rect.centerY,
+            size * share,
+            sparks = (10 * size * share).toInt(),
+            alongX,
+            alongY
+        )
     }
 
     /**
      * Takes a creature apart into the parts of its [body], each starting where it was, turned as
      * the creature was, and flying as what it is: a shell skips off along the ground, a wing comes
-     * down after everything else. Those furthest out are thrown the fastest, away from the middle.
+     * down after everything else. Those furthest out are thrown the fastest, away from the middle,
+     * and all of them on along ([alongX], [alongY]) with the blow, the lightest ahead.
      */
     private fun dismember(
         body: AnatomyComponent,
@@ -287,6 +360,8 @@ class Wreckage(
         sprite: SpriteComponent,
         onX: Float,
         onY: Float,
+        alongX: Float,
+        alongY: Float,
         speed: Float,
     ) {
         val blood = body.anatomy.blood
@@ -313,13 +388,14 @@ class Wreckage(
             // Smaller parts fly further, at up to twice the speed of the trunk they came off.
             val light = 1.5f - minOf(1f, 3f * piece.solid / (sprite.srcWidth * sprite.srcHeight))
             val fling = speed * light * (0.7f + 0.5f * random.nextFloat())
+            val carried = (0.4f + 0.7f * light) * (0.8f + 0.4f * random.nextFloat())
             debris.throwFragment(
                 matterOf(tissue),
                 piece,
                 rect.centerX + offX,
                 rect.centerY + offY,
-                onX + offX / rect.width * 2f * fling + around(20f),
-                onY + offY / rect.height * 2f * fling - speed * LIFT * light,
+                onX + alongX * carried + offX / rect.width * 2f * fling + around(20f),
+                onY + alongY * carried + offY / rect.height * 2f * fling - speed * LIFT * light,
                 sprite.scale,
                 sprite.rotationDegrees,
                 around(spinOf(tissue)),
@@ -351,23 +427,29 @@ class Wreckage(
         rect: Rect,
         onX: Float,
         onY: Float,
+        alongX: Float,
+        alongY: Float,
         size: Float,
         share: Float
     ) {
         repeat((18 * size * share).toInt()) {
             val angle = random.nextFloat() * TWO_PI
             val push = (30f + 150f * random.nextFloat()) * sqrt(size)
+            // Strung out along the blow, some of it hardly moved and some flung well ahead.
+            val carried = 0.3f + 1.3f * random.nextFloat()
             debris.throwBit(
                 BLOOD,
                 rect.centerX + around(rect.width / 5f),
                 rect.centerY + around(rect.height / 5f),
-                onX + cos(angle) * push, onY + sin(angle) * push - 50f,
+                onX + alongX * carried + cos(angle) * push,
+                onY + alongY * carried + sin(angle) * push - 50f,
                 dropSize(), if (random.nextInt(3) == 0) blood.shade else blood.color
             )
         }
         repeat((4 * size * share).toInt()) {
             debris.throwBit(
-                GOBBET, rect.centerX, rect.centerY, onX + around(100f), onY - 70f + around(70f),
+                GOBBET, rect.centerX, rect.centerY,
+                onX + alongX + around(100f), onY + alongY - 70f + around(70f),
                 3f + random.nextFloat() * size, blood.shade
             )
         }
@@ -376,13 +458,20 @@ class Wreckage(
                 MIST,
                 rect.centerX + around(rect.width / 4f),
                 rect.centerY + around(rect.height / 4f),
-                onX + around(40f), onY + around(40f), 5f + 3f * size, blood.color
+                onX + alongX + around(40f), onY + alongY + around(40f), 5f + 3f * size, blood.color
             )
         }
     }
 
-    private fun crumble(rect: Rect, sprite: SpriteComponent, alongX: Float, alongY: Float) {
+    private fun crumble(
+        rect: Rect,
+        sprite: SpriteComponent,
+        blow: Blow,
+        alongX: Float,
+        alongY: Float
+    ) {
         val size = sizeOf(rect)
+        val reach = hypot(rect.width, rect.height) / 2f
         // What falls from above is mostly carried down by its own weight.
         val blocks = (11 * size).toInt().coerceAtMost(MOST_BLOCKS)
         for (piece in cutFrom(sprite, cracks(sprite, blocks))) {
@@ -390,10 +479,15 @@ class Wreckage(
             val offX = (piece.left + piece.width / 2f) / sprite.srcWidth - 0.5f
             val offY = (piece.top + piece.height / 2f) / sprite.srcHeight - 0.5f
             val fling = 60f * (0.7f + 0.6f * random.nextFloat())
+            val x = rect.centerX + offX * rect.width
+            val y = rect.centerY + offY * rect.height
+            // It is punched out where it was struck; the rest of it mostly just comes down.
+            val near = (1.8f - 1.5f * hypot(x - blow.x, y - blow.y) / reach).coerceIn(0.3f, 1.8f)
             debris.throwFragment(
                 STONE, piece,
-                rect.centerX + offX * rect.width, rect.centerY + offY * rect.height,
-                DRIFT + alongX + offX * 2f * fling, alongY + offY * 2f * fling - 60f * LIFT,
+                x, y,
+                DRIFT + alongX * near + offX * 2f * fling,
+                alongY * near + offY * 2f * fling - 60f * LIFT,
                 sprite.scale, 0f, around(120f)
             )
         }
@@ -408,7 +502,8 @@ class Wreckage(
         repeat((5 * size).toInt()) {
             debris.throwBit(
                 DUST, within(rect.left, rect.width), within(rect.top, rect.height),
-                DRIFT + around(35f), around(16f), 5f + 5f * random.nextFloat(), color
+                DRIFT + alongX * 0.4f + around(35f), alongY * 0.4f + around(16f),
+                5f + 5f * random.nextFloat(), color
             )
         }
         debris.blast(rect.centerX, rect.centerY, WRECK_BLAST_RADIUS, WRECK_BLAST_SPEED)
@@ -433,28 +528,40 @@ class Wreckage(
 
     /**
      * A blast at ([x], [y]), [size] times an ordinary creature's: sparks, coals that bounce, smoke
-     * rising off it, and everything loose round about thrown clear.
+     * rising off it, and everything loose round about thrown clear. All of it goes on at ([alongX],
+     * [alongY]) frame pixels a second with whatever set it off.
      */
-    fun fire(x: Float, y: Float, size: Float, sparks: Int = (10 * size).toInt()) {
+    fun fire(
+        x: Float,
+        y: Float,
+        size: Float,
+        sparks: Int = (10 * size).toInt(),
+        alongX: Float = 0f,
+        alongY: Float = 0f,
+    ) {
         debris.blast(x, y, WRECK_BLAST_RADIUS * size, WRECK_BLAST_SPEED * sqrt(size))
         repeat(sparks) {
             val angle = random.nextFloat() * TWO_PI
             val push = (60f + 190f * random.nextFloat()) * sqrt(size)
             debris.throwBit(
-                SPARK, x, y, DRIFT + cos(angle) * push, sin(angle) * push,
+                SPARK, x, y,
+                DRIFT + alongX * 1.5f + cos(angle) * push, alongY * 1.5f + sin(angle) * push,
                 if (random.nextInt(4) == 0) 2f else 1f, EMBER_HOT_COLOR, EMBER_WARM_COLOR
             )
         }
         repeat((4 * size).toInt()) {
             debris.throwBit(
-                COAL, x, y, DRIFT + around(120f * sqrt(size)), -60f - 90f * random.nextFloat(),
+                COAL, x, y,
+                DRIFT + alongX + around(120f * sqrt(size)),
+                alongY - 60f - 90f * random.nextFloat(),
                 2f, EMBER_HOT_COLOR, EMBER_WARM_COLOR
             )
         }
         repeat((3 * size).toInt()) {
             debris.throwBit(
-                SMOKE, x + around(10f * size), y + around(8f * size), DRIFT + around(18f),
-                -14f - 22f * random.nextFloat(), 4f + 4f * random.nextFloat() * size,
+                SMOKE, x + around(10f * size), y + around(8f * size),
+                DRIFT + alongX * 0.4f + around(18f),
+                alongY * 0.4f - 14f - 22f * random.nextFloat(), 4f + 4f * random.nextFloat() * size,
                 SMOKE_COLOR, SMOKE_THIN_COLOR
             )
         }
@@ -557,8 +664,17 @@ class Wreckage(
         /** How fast the scenery drifts, in frame pixels a second, and everything loose with it. */
         const val DRIFT = BURST_DRIFT / TICK_INITIAL
 
-        /** How fast what broke a thing carries its pieces along, in frame pixels a second. */
+        /**
+         * How fast a plain shot carries on the pieces of an ordinary creature it breaks, and drives
+         * the chips it knocks off one through it, in frame pixels a second. A harder blow does so
+         * in step with its force.
+         */
         private const val CARRY = 60f
+        private const val THROUGH = 80f
+
+        /** How readily a heavy shot sheds a spark a tick, and how far apart a beam's flakes lie. */
+        private const val SHEDS = 0.22f
+        private const val FLAKES_APART = 14f
 
         /** The side of an ordinary creature, about, which sizes are measured by. */
         private const val CREATURE_SIDE = 31f
@@ -617,6 +733,16 @@ class Wreckage(
         // Fire and air.
         private val SPARK = DebrisMatter(
             gravity = 120f, drag = 3.2f, bounce = 0.5f, seconds = 0.4f, glows = true
+        )
+
+        // What a heavy shot leaves in the air, and the frost off a beam.
+        private val MOTE = DebrisMatter(
+            gravity = 14f, drag = 4f, bounce = DebrisMatter.FALLS_THROUGH, seconds = 0.35f,
+            glows = true
+        )
+        private val FLAKE = DebrisMatter(
+            gravity = 42f, drag = 2.2f, bounce = DebrisMatter.FALLS_THROUGH, seconds = 0.9f,
+            glows = true, flutter = 12f
         )
         private val COAL = DebrisMatter(
             gravity = 360f, drag = 0.5f, bounce = 0.45f, seconds = 1.8f, glows = true

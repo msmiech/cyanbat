@@ -3,14 +3,27 @@ package at.smiech.cyanbat.ecs
 import at.smiech.cyanbat.util.ORB_RADIUS
 import at.smiech.cyanbat.util.ORB_SECONDS_PER_TURN
 import at.smiech.cyanbat.util.ORB_SETTLE_SECONDS
+import at.smiech.cyanbat.util.ORB_TAIL_COLOR
+import at.smiech.cyanbat.util.ORB_TAIL_HOT_COLOR
+import at.smiech.cyanbat.util.ORB_TAIL_SECONDS
+import at.smiech.engine.EngineColors
+import at.smiech.engine.Graphics
 import at.smiech.engine.Input
+import at.smiech.engine.Pixmap
 import at.smiech.engine.ecs.Component
 import at.smiech.engine.ecs.ComponentMapper
+import at.smiech.engine.ecs.EntityId
 import at.smiech.engine.ecs.GameSystem
 import at.smiech.engine.ecs.TransformComponent
 import at.smiech.engine.ecs.World
 import at.smiech.engine.math.Rect
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.ceil
 import kotlin.math.cos
+import kotlin.math.floor
+import kotlin.math.hypot
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
@@ -19,7 +32,17 @@ import kotlin.math.sin
  * @param offset where on the ring it sits, in radians clockwise from the ring's own turn. Eased by
  *   [OrbitSystem] toward its share of the circle, which changes as orbs are added.
  */
-class OrbComponent(var offset: Float = 0f) : Component
+class OrbComponent(var offset: Float = 0f) : Component {
+    /**
+     * How the ring is swinging it, in frame pixels a tick: with its weight, how hard it lands and
+     * which way. The bat's own flight is left out of it, or a drag of the finger would make a
+     * wrecking ball of it.
+     */
+    var velocityX = 0f
+        internal set
+    var velocityY = 0f
+        internal set
+}
 
 /**
  * Carries every [OrbComponent] clockwise round the box [center] returns (the bat's), [radius] out,
@@ -52,6 +75,24 @@ class OrbitSystem(
     var ringRadius = Float.NaN
         private set
 
+    /** How far the last tick turned the ring, in radians. */
+    private var turned = 0f
+
+    /** The tails as painted for the ring and the orbs as they are, one for all of them. */
+    private var painted: Tails? = null
+
+    /**
+     * The orbs' tails: light streaming off each along the ring behind it, longer the faster it is
+     * swung. It only draws; add it under the pass that draws the orbs.
+     */
+    val tails: GameSystem = object : GameSystem() {
+        override fun update(world: World, deltaTime: Float, input: Input?) = Unit
+        override fun draw(world: World, graphics: Graphics) {
+            if (ringRadius.isNaN()) return
+            world.forEach(orbs, transforms) { drawTail(world, graphics, it) }
+        }
+    }
+
     override fun onAttach(world: World) {
         orbs = world.mapper(OrbComponent::class)
         transforms = world.mapper(TransformComponent::class)
@@ -59,7 +100,8 @@ class OrbitSystem(
 
     override fun update(world: World, deltaTime: Float, input: Input?) {
         if (center() == null) return
-        turn = (turn + TWO_PI * deltaTime / secondsPerTurn()) % TWO_PI
+        turned = TWO_PI * deltaTime / secondsPerTurn()
+        turn = (turn + turned) % TWO_PI
         arrange(world, settle = (deltaTime / ORB_SETTLE_SECONDS).coerceAtMost(1f))
     }
 
@@ -85,6 +127,8 @@ class OrbitSystem(
             val angle = turn + orb.offset
             val transform = transforms.require(id)
             val rect = transform.rect
+            orb.velocityX = -sin(angle) * ringRadius * turned
+            orb.velocityY = cos(angle) * ringRadius * turned
             transform.rect = Rect.fromLTWH(
                 around.centerX + ringRadius * cos(angle) - rect.width / 2f,
                 around.centerY + ringRadius * sin(angle) - rect.height / 2f,
@@ -94,7 +138,123 @@ class OrbitSystem(
         }
     }
 
+    /**
+     * Drawn as a picture painted once for each of the [TAIL_TURNS] ways an orb can lie on the ring,
+     * and only blitted after that. Worked out afresh each frame, out of circles, a tail cost the
+     * render thread as much as the rest of the bat's weapons; and one picture turned to its orb, as
+     * a shot is, would be turned again on the CPU for every orb in every frame.
+     */
+    private fun drawTail(world: World, graphics: Graphics, id: EntityId) {
+        val orb = orbs.require(id)
+        val transform = transforms.require(id)
+        val interpolation = world.interpolation
+        val angle = turn + orb.offset - turned * (1f - interpolation)
+        val sweep = (TWO_PI * ORB_TAIL_SECONDS / secondsPerTurn()).coerceAtMost(LONGEST_TAIL)
+        val tail = tailsFor(ringRadius.roundToInt(), sweep, transform.rect.width.roundToInt())
+            .at(graphics, (angle / TWO_PI * TAIL_TURNS).roundToInt().mod(TAIL_TURNS))
+        val x = transform.rect.centerX + transform.drawOffsetX(interpolation)
+        val y = transform.rect.centerY + transform.drawOffsetY(interpolation)
+        graphics.drawPixmap(tail.picture, x.roundToInt() + tail.left, y.roundToInt() + tail.top)
+    }
+
+    /**
+     * The tails for a ring and orbs of this size, kept until either changes. Asked for in whole
+     * pixels: a box's width is its right less its left, and is a hair different wherever it is.
+     */
+    private fun tailsFor(radius: Int, sweep: Float, width: Int): Tails {
+        painted?.let {
+            if (it.radius == radius && it.sweep == sweep && it.width == width) return it
+        }
+        return Tails(radius, sweep, width).also { painted = it }
+    }
+
+    /**
+     * The tail of an orb [width] across on a ring of [radius], [sweep] radians long, at each of
+     * [TAIL_TURNS] places round it. Each is painted the first time an orb comes by.
+     */
+    private class Tails(val radius: Int, val sweep: Float, val width: Int) {
+        private val byTurn = arrayOfNulls<Tail>(TAIL_TURNS)
+
+        fun at(graphics: Graphics, turn: Int): Tail =
+            byTurn[turn] ?: paint(graphics, TWO_PI * turn / TAIL_TURNS).also { byTurn[turn] = it }
+
+        /**
+         * The tail of an orb at [angle], which runs back along the ring from it: it thins, dims and
+         * cools toward its end, and a thread of hot light down the front of it gives it an edge at
+         * speed.
+         */
+        private fun paint(graphics: Graphics, angle: Float): Tail {
+            val thickest = width * 0.33f
+            // Where the ring's middle lies from the orb's, and the box round the tail from there.
+            val middleX = -radius * cos(angle)
+            val middleY = -radius * sin(angle)
+            var left = 0f
+            var top = 0f
+            var right = 0f
+            var bottom = 0f
+            for (step in 0..BOX_STEPS) {
+                val along = angle - sweep * step / BOX_STEPS
+                val x = middleX + radius * cos(along)
+                val y = middleY + radius * sin(along)
+                left = minOf(left, x)
+                top = minOf(top, y)
+                right = maxOf(right, x)
+                bottom = maxOf(bottom, y)
+            }
+            val fromColumn = floor(left - thickest).toInt() - 1
+            val fromRow = floor(top - thickest).toInt() - 1
+            // One over, for the last column and row a blit leaves out.
+            val across = ceil(right + thickest).toInt() + 2 - fromColumn
+            val down = ceil(bottom + thickest).toInt() + 2 - fromRow
+            val pixels = IntArray(across * down)
+            for (row in 0 until down) {
+                for (column in 0 until across) {
+                    val x = fromColumn + column - middleX
+                    val y = fromRow + row - middleY
+                    val off = abs(hypot(x, y) - radius)
+                    if (off > thickest) continue
+                    val back = (angle - atan2(y, x)).mod(TWO_PI) / sweep
+                    if (back <= 1f) pixels[row * across + column] = colorAt(back, off, thickest)
+                }
+            }
+            return Tail(graphics.newPixmap(across, down, pixels), fromColumn, fromRow)
+        }
+
+        /** Its color [back] of the way down it, 0..1, and [off] the ring; clear outside it. */
+        private fun colorAt(back: Float, off: Float, thickest: Float): Int {
+            val thick = thickest * (1f - back * 0.8f)
+            return when {
+                off > thick -> 0
+                off < 0.5f && back < THREAD_TO -> EngineColors.withAlpha(
+                    ORB_TAIL_HOT_COLOR,
+                    TAIL_STRENGTH + (1f - TAIL_STRENGTH) * (1f - back / THREAD_TO)
+                )
+
+                else -> EngineColors.withAlpha(
+                    EngineColors.lerp(ORB_TAIL_HOT_COLOR, ORB_TAIL_COLOR, back),
+                    TAIL_STRENGTH * (1f - back) * (1f - 0.4f * off / thick)
+                )
+            }
+        }
+    }
+
+    /** A tail as painted, and where its corner lies from the middle of its orb. */
+    private class Tail(val picture: Pixmap, val left: Int, val top: Int)
+
     companion object {
+        /** How strong a tail is at the orb, how much of it the thread runs over, its longest. */
+        private const val TAIL_STRENGTH = 0.65f
+        private const val THREAD_TO = 0.55f
+        private const val LONGEST_TAIL = 1.1f
+
+        /**
+         * How many ways round the ring a tail is painted for: about as far apart as a tick carries
+         * the orbs, so the far end of a tail is never more than a pixel or two out.
+         */
+        private const val TAIL_TURNS = 128
+
+        /** How finely the box round a tail is found; what falls between is inside its margin. */
+        private const val BOX_STEPS = 12
         private const val PI_F = 3.1415927f
         private const val TWO_PI = 6.2831855f
 

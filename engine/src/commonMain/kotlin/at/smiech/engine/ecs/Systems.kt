@@ -786,17 +786,6 @@ class TrailSystem(private val onEmit: (EntityId) -> Unit) : GameSystem() {
                 height,
                 EngineColors.withAlpha(trail.color, 1f - progress),
             )
-
-            // Half the segment's height, so the band runs down the middle of the wake.
-            val coreHeight = height / 2
-            if (trail.coreColor ushr 24 == 0 || coreHeight <= 0) return@forEach
-            graphics.drawRect(
-                (centerX - width / 2f).roundToInt(),
-                (centerY - coreHeight / 2f).roundToInt(),
-                width,
-                coreHeight,
-                EngineColors.scaleAlpha(trail.coreColor, 1f - progress),
-            )
         }
     }
 }

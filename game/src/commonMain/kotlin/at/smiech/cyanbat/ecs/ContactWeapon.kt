@@ -12,6 +12,12 @@ enum class ContactWeapon {
 
     /** A segment of the bat's wake, once Charged Trail has made it hurt. */
     WAKE,
+
+    /**
+     * The wake's shock leaping on from what it struck. Apart from [WAKE], so that being leapt to,
+     * for less, does not keep the wake's own shock off an enemy that is in it as well.
+     */
+    LEAP,
 }
 
 /**
@@ -40,4 +46,7 @@ class ContactCooldownComponent : Component {
         readyAt[weapon.ordinal] = now + seconds
         return true
     }
+
+    /** Whether [weapon] may land at [now], without landing it: for choosing what to strike. */
+    fun ready(weapon: ContactWeapon, now: Float): Boolean = now >= readyAt[weapon.ordinal]
 }

@@ -33,6 +33,8 @@ jungle's shooters, the next is the desert's boss, the next five are the elites',
 
 Heavy Rounds makes the bat's bolts bigger, and `shotHeavy.png` draws its colorway again at each size,
 a band of four frames per size, top to bottom, so that a bigger bolt is drawn rather than stretched.
+Each is stouter than the last as well as bigger, its weight carried further forward, and it pushes a
+bow wave off its shoulders, so that a heavy bolt looks like it lands harder and not only wider.
 
 The hit (`impact.png`) is laid out the same way, six frames a colorway: a star of light where the shot
 struck, its points thick at the root, opening into a ring that breaks up as it spreads, with sparks
@@ -71,6 +73,12 @@ FRAMES = 4
 LANCE = dict(shoulder=0.64, nose=0.55, taper=0.95)
 # How much of its box's height it is at its widest.
 LANCE_GIRTH = 0.78
+# How much stouter each Heavy Rounds size is, and how much further forward its shoulder sits.
+HEAVY_GIRTH = 0.03
+HEAVY_SHOULDER = 0.035
+# The bow waves a heavy bolt pushes off its shoulders, a size's worth of them: where along the bolt
+# each springs from, and how far back it has been swept when it reaches the edge of the box.
+BOW_WAVES = ((), ((0.66, 0.34),), ((0.7, 0.42), (0.5, 0.2)), ((0.74, 0.48), (0.56, 0.3), (0.38, 0.14)))
 # The body inside it: how far in from the outline it starts, in pixels at the base size, and how far
 # back it reaches. What is left round it is the dim glow, which edges it on a pale sky. Whatever is
 # tuned here, the body has to stay the color most of it is drawn in: it is the light the shot gives.
@@ -244,13 +252,15 @@ def lance(frame, level=0):
     width, height = frame_width - 1, frame_height - 1
     middle = height / 2
     heart_from, heart_thick = HEART[frame]
+    shape = dict(LANCE, shoulder=LANCE["shoulder"] + HEAVY_SHOULDER * level)
+    girth = LANCE_GIRTH + HEAVY_GIRTH * level
 
     grid = [["." for _ in range(frame_width)] for _ in range(frame_height)]
     for y in range(height):
         down = abs(y + 0.5 - middle)
         for x in range(width):
             u = (x + 0.5) / width
-            half = profile(u, **LANCE) * middle * LANCE_GIRTH
+            half = profile(u, **shape) * middle * girth
             # The middle row is always drawn, or the thread of the tail and the point fall between
             # pixels.
             if down > half and not (down < 0.5 and u > 0.08):
@@ -273,6 +283,19 @@ def lance(frame, level=0):
             if x == width - 1:
                 key = "w"
             grid[y][x] = key
+    # The bow waves, thinning to a wisp as they are swept back, in what the outline leaves clear.
+    for wave, (springs, swept) in enumerate(BOW_WAVES[level]):
+        root = profile(springs, **shape) * middle * girth
+        for step in range(width):
+            back = step / width
+            if back > springs - swept:
+                break
+            out = back / (springs - swept)
+            down = root * (1 - 0.25 * out) + (middle - 0.5 - root * 0.75) * out
+            x = int((springs - back) * width) - (frame + wave) % 2
+            for y in (int(middle - down), height - 1 - int(middle - down)):
+                if 0 <= x and 0 <= y < height and grid[y][x] == ".":
+                    grid[y][x] = "d" if out < 0.6 else "f"
     # The thread of its tail comes and goes a pixel, as the end of a flame does.
     row = grid[height // 2]
     end = next(x for x, key in enumerate(row) if key != ".")

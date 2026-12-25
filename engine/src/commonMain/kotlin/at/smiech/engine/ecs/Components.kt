@@ -611,15 +611,12 @@ data class ShieldComponent(
  * @param duration how long the segment lives, in seconds.
  * @param minScale the fraction of its size a segment shrinks to by the end, 0..1, about its own
  *   center, so the wake tapers to a thread.
- * @param coreColor a brighter band along the middle, half the segment's height, fading with it;
- *   transparent for none. Marks a wake that does damage.
  */
 data class TrailComponent(
     var color: Int,
     val duration: Float = 0.5f,
     val minScale: Float = 0.15f,
     var elapsed: Float = 0f,
-    val coreColor: Int = 0,
 ) : Component
 
 /**

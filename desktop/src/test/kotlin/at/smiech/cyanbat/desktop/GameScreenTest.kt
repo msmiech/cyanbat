@@ -17,6 +17,8 @@ import at.smiech.cyanbat.ecs.EmberComponent
 import at.smiech.cyanbat.ecs.FrostComponent
 import at.smiech.cyanbat.ecs.FrostSystem
 import at.smiech.cyanbat.ecs.OrbComponent
+import at.smiech.cyanbat.ecs.RecoilComponent
+import at.smiech.cyanbat.ecs.RecoilSystem
 import at.smiech.cyanbat.progress.PlayerLoadout
 import at.smiech.cyanbat.progress.PlayerProgress
 import at.smiech.cyanbat.progress.PowerUp
@@ -42,6 +44,7 @@ import at.smiech.cyanbat.util.ELITE_SCORE_FACTOR
 import at.smiech.cyanbat.util.FRAME_BUFFER_HEIGHT
 import at.smiech.cyanbat.util.FRAME_BUFFER_WIDTH
 import at.smiech.cyanbat.util.FROST_BEAM_INTERVAL_SECONDS
+import at.smiech.cyanbat.util.FROST_BRITTLE
 import at.smiech.cyanbat.util.FROST_SECONDS
 import at.smiech.cyanbat.util.IMPACT_FRAME
 import at.smiech.cyanbat.util.IMPACT_FRAME_COUNT
@@ -65,6 +68,9 @@ import at.smiech.cyanbat.util.STAGE_COMPLETE_BONUS
 import at.smiech.cyanbat.util.STAGE_COMPLETE_DELAY_SECONDS
 import at.smiech.cyanbat.util.TICK_INITIAL
 import at.smiech.cyanbat.util.WOUND_ROWS
+import at.smiech.cyanbat.util.shotFrameHeight
+import at.smiech.cyanbat.util.shotFrameWidth
+import at.smiech.cyanbat.util.shotScaleAt
 import at.smiech.engine.Direction
 import at.smiech.engine.GameButton
 import at.smiech.engine.GameLoop
@@ -102,6 +108,7 @@ import java.io.ByteArrayInputStream
 import javax.imageio.ImageIO
 import kotlin.math.PI
 import kotlin.math.atan2
+import kotlin.math.ceil
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlin.test.Test
@@ -591,17 +598,22 @@ class GameScreenTest {
         return (probe.score - score) to (probe.experience - experience)
     }
 
-    /** One of the bat's shots, already inside [target], and a tick for it to land. */
-    private fun Flight.shoot(target: EntityId) {
+    /**
+     * One of the bat's shots, already inside [target], and a tick for it to land. [size] is how
+     * many Heavy Rounds picks bigger it is.
+     */
+    private fun Flight.shoot(target: EntityId, size: Int = 0) {
         val rect = probe.world.getComponent(target, TransformComponent::class)!!.rect
-        val shot = assets.graphics.shot
+        val width = shotFrameWidth(size).toFloat()
+        val height = shotFrameHeight(size).toFloat()
         EntityFactory(probe.world).createShot(
-            x = rect.centerX - SHOT_FRAME_WIDTH,
-            y = rect.centerY - shot.height / 2f,
-            width = SHOT_FRAME_WIDTH.toFloat(),
-            height = shot.height.toFloat(),
-            pixmap = shot,
+            x = rect.centerX - width,
+            y = rect.centerY - height / 2f,
+            width = width,
+            height = height,
+            pixmap = if (size == 0) assets.graphics.shot else assets.graphics.heavyShot,
             isPlayer = true,
+            size = size,
         )
         screen.update(TICK_INITIAL * 1.5f)
     }
@@ -1406,6 +1418,41 @@ class GameScreenTest {
     }
 
     /**
+     * A heavy shot drives what it strikes back for good, against one of its kind beside it: an
+     * ordinary enemy all the way, an elite half of it, and a boss, which its brain flies, not at
+     * all.
+     */
+    @Test
+    fun `a heavy shot bounces an enemy back and an elite half as far`() = flight(CAVE) {
+        holdFire()
+        sturdyBat()
+        val world = probe.world
+        fun bounced(elite: ElitePalette?, size: Int): Float {
+            val struck = imp(x = 400f, y = 60f, elite = elite, hitPoints = 100_000)
+            val beside = imp(x = 400f, y = 200f, elite = elite, hitPoints = 100_000)
+            shoot(struck, size)
+            fly(0.5f)
+            val moved = world.getComponent(struck, TransformComponent::class)!!.rect.left -
+                    world.getComponent(beside, TransformComponent::class)!!.rect.left
+            world.removeEntity(struck)
+            world.removeEntity(beside)
+            return moved
+        }
+
+        val expected = RecoilSystem.distanceOf(shotScaleAt(3) * shotScaleAt(3))
+        assertEquals(0f, bounced(elite = null, size = 0), 0.01f, "a plain shot bounced it")
+        assertEquals(expected, bounced(elite = null, size = 3), 0.5f)
+        assertEquals(expected / 2f, bounced(elite = ElitePalette.SCARLET, size = 3), 0.5f)
+    }
+
+    @Test
+    fun `a heavy shot does not bounce a boss`() = impFight {
+        shoot(boss, size = 3)
+
+        assertNull(probe.world.getComponent(boss, RecoilComponent::class))
+    }
+
+    /**
      * The Caco Imp is alight, and lit by it; gone cold in its fourth phase, its light is out and it
      * is a shape in the dark. Read off the frame, over the imp's own box, with it put back in the
      * same place both times - and with the bat's gun held, since every bolt it fires is a light of
@@ -1757,6 +1804,91 @@ class GameScreenTest {
             lost = 1000 - probe.world.getComponent(imp, HealthComponent::class)!!.hitPoints
         }
         return lost
+    }
+
+    /**
+     * The shock leaps on from what it struck to the nearest other enemy, for less, and stops there:
+     * the third in the row is in reach of the second and gets nothing, nor does one out of reach.
+     */
+    @Test
+    fun `the wake's shock leaps to one more enemy and no further`() = flight(CAVE) {
+        pick(PowerUp.CHARGED_TRAIL)
+        holdFire()
+        val row = listOf(250f, 330f, 420f, 600f)
+        val imps = row.map { imp(x = it, y = 60f, elite = null, hitPoints = 1000) }
+        shockAt(250f, 60f)
+
+        screen.update(TICK_INITIAL * 1.5f)
+
+        val charged = PlayerLoadout().apply { chargeWake() }
+        assertTrue(charged.leapDamage in 1 until charged.wakeDamage, "a leap is a whole shock")
+        assertEquals(
+            listOf(charged.wakeDamage, charged.leapDamage, 0, 0),
+            imps.map { 1000 - probe.world.getComponent(it, HealthComponent::class)!!.hitPoints }
+        )
+    }
+
+    /** A boss's fight is tuned to what reaches it, so a shock on its escort does not leap to it. */
+    @Test
+    fun `the wake's shock never leaps to a boss`() = impFight {
+        pick(PowerUp.CHARGED_TRAIL)
+        val world = probe.world
+        val before = world.getComponent(boss, HealthComponent::class)!!.hitPoints
+        clearStrays(keep = setOf(boss))
+        val beside = STATION.left - 40f
+        val escort = imp(x = beside, y = STATION.centerY, elite = null, hitPoints = 1000)
+        shockAt(beside, STATION.centerY)
+
+        screen.update(TICK_INITIAL * 1.5f)
+
+        assertTrue(
+            world.getComponent(escort, HealthComponent::class)!!.hitPoints < 1000,
+            "the escort was not shocked"
+        )
+        assertEquals(before, world.getComponent(boss, HealthComponent::class)!!.hitPoints)
+    }
+
+    /** A kill the leap makes scores like any other. */
+    @Test
+    fun `an enemy the leap kills is a kill`() = flight(CAVE) {
+        pick(PowerUp.CHARGED_TRAIL)
+        holdFire()
+        imp(x = 250f, y = 60f, elite = null, hitPoints = 1000)
+        imp(x = 330f, y = 60f, elite = null, hitPoints = 1)
+        val before = probe.experience
+        shockAt(250f, 60f)
+
+        screen.update(TICK_INITIAL * 1.5f)
+
+        assertTrue(probe.experience > before, "the kill was worth nothing")
+    }
+
+    /** One charged segment of wake over an imp at ([x], [y]). */
+    private fun Flight.shockAt(x: Float, y: Float) {
+        EntityFactory(probe.world)
+            .createTrail(x + 10f, y + 10f, 8f, 8f, seconds = 1f, charged = true)
+    }
+
+    /** The same shock takes half as much again off an imp in ice as off one that is not. */
+    @Test
+    fun `a frozen enemy is brittle`() {
+        fun shocked(frozen: Boolean): Int {
+            var lost = 0
+            flight(CAVE) {
+                pick(PowerUp.CHARGED_TRAIL)
+                holdFire()
+                val imp = imp(x = 250f, y = 60f, elite = null, hitPoints = 1000)
+                if (frozen) FrostSystem.freeze(probe.world, imp, 1f)
+                shockAt(250f, 60f)
+                screen.update(TICK_INITIAL * 1.5f)
+                lost = 1000 - probe.world.getComponent(imp, HealthComponent::class)!!.hitPoints
+            }
+            return lost
+        }
+
+        val shock = PlayerLoadout().apply { chargeWake() }.wakeDamage
+        assertEquals(shock, shocked(frozen = false))
+        assertEquals(ceil(shock * FROST_BRITTLE).toInt(), shocked(frozen = true))
     }
 
     /**

@@ -206,10 +206,10 @@
     <string name="power_up_guardian_orb_description">Kula krąży wokół ciebie i rani wrogów</string>
     <string name="power_up_guardian_orb_held">Do kręgu dołącza kolejna kula</string>
     <string name="power_up_charged_trail">Iskrzący ślad</string>
-    <string name="power_up_charged_trail_description">Dłuższy ślad, który razi wrogów prądem</string>
+    <string name="power_up_charged_trail_description">Dłuższy ślad, jego prąd przeskakuje na drugiego wroga</string>
     <string name="power_up_charged_trail_held">Dłuższy ślad, silniejsze wyładowania</string>
     <string name="power_up_frost_beam">Promień mrozu</string>
-    <string name="power_up_frost_beam_description">Promień zamraża linię wrogów</string>
+    <string name="power_up_frost_beam_description">Promień zamraża linię wrogów, którzy stają się krusi</string>
     <string name="power_up_frost_beam_held">Strzela częściej, zamraża na dłużej</string>
 
     <string name="button_achievements">Osiągnięcia</string>

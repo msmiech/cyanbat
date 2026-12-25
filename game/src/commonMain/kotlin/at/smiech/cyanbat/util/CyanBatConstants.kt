@@ -525,6 +525,39 @@ const val HEAVY_ROUNDS_DAMAGE = 12
 const val SHOT_SCALE_PER_LEVEL = 0.2f
 const val MAX_SHOT_SIZE_LEVEL = 3
 
+/**
+ * How heavy the bat's weapons land. What a blow throws about, and whether what it strikes is
+ * bounced back, goes by its force: its weight times its speed, against the plain shot's, which is
+ * 1. A shot weighs its area, so Heavy Rounds' picks take it to 1.4, 2 and 2.6, and a critical half
+ * as much again. An orb is solid: heavier than a shot at the same size and slower with it, until
+ * Rapid Fire turns the ring faster. The wake has no weight to speak of; its shock only jolts.
+ * Nothing counts for more than [MOST_FORCE].
+ */
+const val CRITICAL_WEIGHT = 1.5f
+const val ORB_WEIGHT = 1.5f
+const val WAKE_FORCE = 0.6f
+const val MOST_FORCE = 5f
+
+/**
+ * A blow harder than [RECOIL_FROM] bounces an ordinary enemy back for real, box and all: by
+ * [RECOIL_PIXELS] for each plain shot's worth of force past it, and never by more than
+ * [RECOIL_MOST]. The line is where a plain critical lands, so nothing bounces anything until Heavy
+ * Rounds or Rapid Fire has built it up. An elite gives half as much, and what is frozen, with
+ * nothing to hold on by, twice; a boss gives nothing.
+ */
+const val RECOIL_FROM = 1.5f
+const val RECOIL_PIXELS = 4f
+const val RECOIL_MOST = 14f
+const val ELITE_RECOIL = 0.5f
+const val FROZEN_RECOIL = 2f
+
+/** How far the gun kicks what is drawn of the bat back, for each size Heavy Rounds has given it. */
+const val GUN_KICK_PIXELS = 1f
+
+/** The ring off a blow that bounces: how far out it runs per unit of force, and how briefly. */
+const val BLOW_RING_REACH = 9f
+const val BLOW_RING_SECONDS = 0.2f
+
 /** How much bigger than its art a bolt or an orb is drawn after [level] Heavy Rounds picks. */
 fun shotScaleAt(level: Int): Float = 1f + level * SHOT_SCALE_PER_LEVEL
 
@@ -648,6 +681,11 @@ const val ORB_FRAME_COUNT = 6
 const val ORB_FRAME_SECONDS = 0.08f
 const val ORB_COLLISION_TOLERANCE = 2f
 
+/** An orb's tail: how far back in time it reaches, and its color at the orb and at its end. */
+const val ORB_TAIL_SECONDS = 0.17f
+const val ORB_TAIL_HOT_COLOR = 0xFF8CF0FF.toInt()
+const val ORB_TAIL_COLOR = 0xFF0078E0.toInt()
+
 // `orbHeavy.png` is the orb again at every size Heavy Rounds gives it past the first, drawn at that
 // size rather than stretched, as the bat's bolts are: a band of its frames per size, top to bottom,
 // each frame as wide as the orb's box at that size.
@@ -681,33 +719,50 @@ val WAKE_DAMAGE_FRACTION = floatArrayOf(0f, 0.3f, 0.45f, 0.6f)
 const val WAKE_REHIT_SECONDS = 0.4f
 
 /**
+ * The shock leaps on once from what it strikes, to the nearest other enemy within [LEAP_REACH]
+ * frame pixels, middle to middle, and lands there for [LEAP_SHARE] of itself. Far enough to cross
+ * a formation, and not the frame.
+ */
+const val LEAP_REACH = 110f
+const val LEAP_SHARE = 0.5f
+
+/**
  * A charged segment keeps more of its size as it fades, and stops shocking once past
  * [WAKE_HARMLESS_FROM] of its life, so what hurts is always visible.
  */
 const val WAKE_MIN_SCALE = 0.45f
 const val WAKE_HARMLESS_FROM = 0.8f
-const val WAKE_COLOR = 0xFF00E5FF.toInt()
+const val WAKE_COLOR = 0xFF0092DC.toInt()
 const val WAKE_CORE_COLOR = 0xFFE6FFFF.toInt()
+
+/**
+ * The lightning in it, paler than the glow it runs in, so it reads against it; and how long the
+ * bolt it leaps to what it shocks shows.
+ */
+const val WAKE_BOLT_COLOR = 0xFF7CF2FF.toInt()
+const val WAKE_ARC_SECONDS = 0.16f
 
 /**
  * Frost Beam: a beam from the bat at a random ordinary enemy on screen and on across the frame,
  * freezing every ordinary enemy along it. Bosses and elites are never frozen (a boss's fight would
  * stop dead, and an elite is a prize to chase). Each pick fires more often and freezes longer, to a
- * cap. It never deals damage.
+ * cap. It never deals damage itself, but what is frozen is brittle: every hit of the bat's takes
+ * [FROST_BRITTLE] times as much off it.
  */
 const val MAX_FROST_LEVEL = 4
+const val FROST_BRITTLE = 1.5f
 const val FROST_BEAM_INTERVAL_SECONDS = 3.5f
 const val FROST_BEAM_INTERVAL_FACTOR = 0.8f
 const val FROST_SECONDS = 1.8f
 const val FROST_SECONDS_PER_LEVEL = 0.5f
 
 /**
- * How far either side of its line the beam freezes, and how briefly it shows. A
- * white core in a pale glow, edged in deep blue as every sprite is outlined,
+ * How far either side of its line the beam freezes, and is drawn at its widest, and how briefly it
+ * shows. A white core in a pale glow, edged in deep blue as every sprite is outlined,
  * without which it vanished into bright skies.
  */
 const val FROST_BEAM_HALF_WIDTH = 4f
-const val FROST_BEAM_SHOW_SECONDS = 0.3f
+const val FROST_BEAM_SHOW_SECONDS = 0.4f
 const val FROST_BEAM_CORE_COLOR = 0xFFF0FCFF.toInt()
 const val FROST_BEAM_GLOW_COLOR = 0xFF8ED8FF.toInt()
 const val FROST_BEAM_EDGE_COLOR = 0xFF2C6CC0.toInt()
@@ -721,6 +776,9 @@ const val FROST_TINT = 0xB8489CF0.toInt()
 const val FROST_THAW_SECONDS = 0.5f
 const val FROST_DRIFT = BURST_DRIFT
 const val FROST_LIGHT_COLOR = 0xFFB4E6FF.toInt()
+
+/** What a hit on something brittle takes off it, deep enough to tell from a plain hit's white. */
+const val FROST_NUMBER_COLOR = 0xFF7CD0FF.toInt()
 
 /** In the dark, the brief flash of cold light the beam leaves on each thing it froze. */
 const val FROST_FLASH_RADIUS = 40
@@ -970,7 +1028,8 @@ const val MUZZLE_FLASH_BLOOM = 0.5f
 // --- The wreckage ------------------------------------------------------------------------------
 //
 // What blows knock loose and how the picture takes them; see Wreckage and CameraShake. None of it
-// touches the run: no number here changes what a hit does.
+// touches the run: no number here changes what a hit does. The recoil that does is with the
+// power-ups, at RECOIL_FROM.
 
 /** Fire as it is thrown and as it goes out, and the smoke off it as it thins. */
 const val EMBER_HOT_COLOR = 0xFFFFE9A8.toInt()
@@ -991,7 +1050,10 @@ const val WRECK_BLAST_SPEED = 130f
  */
 const val KNOCK_PIXELS = 3f
 const val BOSS_KNOCK_PIXELS = 1.5f
-const val CRITICAL_KNOCK = 1.6f
+
+/** The least and most a blow's force counts for in that. */
+const val LEAST_KNOCK = 0.5f
+const val MOST_KNOCK = 2f
 
 /** The furthest the picture is thrown, how quickly it settles, and how fast it swings meanwhile. */
 const val SHAKE_PIXELS = 5f
@@ -1000,6 +1062,7 @@ const val SHAKE_SWINGS_PER_SECOND = 11f
 
 /** How hard each blow shakes it, of 1: the picture moves by the square, so half is a quarter. */
 const val SHAKE_KILL = 0.35f
+const val SHAKE_KILL_PER_FORCE = 0.06f
 const val SHAKE_ROCK = 0.5f
 const val SHAKE_BAT_HIT = 0.65f
 const val SHAKE_AFTERSHOCK = 0.7f
