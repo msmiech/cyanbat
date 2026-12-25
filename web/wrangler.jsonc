@@ -1,0 +1,22 @@
+// Where the browser build is hosted: Cloudflare Workers, serving the built site as static files with
+// no code of its own in front. .github/workflows/deploy-web.yml builds the site and deploys it by
+// this file; see README.md, Hosting the browser build.
+{
+  "name": "cyanbat",
+  // The day of the Workers runtime's behavior to keep to. Wrangler wants one, though no code runs.
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    // What :web:wasmJsBrowserDistribution writes, relative to this file.
+    "directory": "./build/dist/wasmJs/productionExecutable"
+  },
+  // https://cyanbat.<the account's subdomain>.workers.dev. A browser keeps the highscores by the
+  // site's address, so a site that moves to a domain of its own leaves its players' behind.
+  //
+  // For a domain that is on the same Cloudflare account, turn this off and add:
+  //   "routes": [{ "pattern": "cyanbat.example.com", "custom_domain": true }]
+  "workers_dev": true,
+  // One address only: a version's own preview address would hold highscores of its own.
+  "preview_urls": false,
+  // Wrangler reports its usage to Cloudflare unless told not to.
+  "send_metrics": false
+}
