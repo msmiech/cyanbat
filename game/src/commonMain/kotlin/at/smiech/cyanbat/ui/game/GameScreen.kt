@@ -31,70 +31,18 @@ import at.smiech.cyanbat.ecs.Volley
 import at.smiech.cyanbat.ecs.WakeArcComponent
 import at.smiech.cyanbat.ecs.WeatherSystem
 import at.smiech.cyanbat.ecs.WeightComponent
-import at.smiech.cyanbat.music.MusicDirector
 import at.smiech.cyanbat.progress.PlayerLoadout
 import at.smiech.cyanbat.progress.PlayerProgress
 import at.smiech.cyanbat.progress.PowerUp
 import at.smiech.cyanbat.resource.Backdrop
-import at.smiech.cyanbat.resource.GameAssets
 import at.smiech.cyanbat.resource.GameText
 import at.smiech.cyanbat.resource.Ground
 import at.smiech.cyanbat.resource.SoundEffect
-import at.smiech.cyanbat.resource.StageMusic
 import at.smiech.cyanbat.resources.Res
-import at.smiech.cyanbat.resources.achievement_notice
 import at.smiech.cyanbat.resources.banner_poisoned
 import at.smiech.cyanbat.resources.banner_second_life
 import at.smiech.cyanbat.resources.banner_wave
-import at.smiech.cyanbat.resources.boss_caco_imp
-import at.smiech.cyanbat.resources.boss_caco_imp_blazes
-import at.smiech.cyanbat.resources.boss_caco_imp_charges
-import at.smiech.cyanbat.resources.boss_caco_imp_embers
-import at.smiech.cyanbat.resources.boss_caco_imp_falls
-import at.smiech.cyanbat.resources.boss_caco_imp_fire_shield
-import at.smiech.cyanbat.resources.boss_moth_queen
-import at.smiech.cyanbat.resources.boss_moth_queen_enraged
-import at.smiech.cyanbat.resources.boss_moth_queen_falls
-import at.smiech.cyanbat.resources.boss_moth_queen_swarm
-import at.smiech.cyanbat.resources.boss_naga
-import at.smiech.cyanbat.resources.boss_naga_brood
-import at.smiech.cyanbat.resources.boss_naga_enraged
-import at.smiech.cyanbat.resources.boss_naga_falls
-import at.smiech.cyanbat.resources.boss_naga_strikes
-import at.smiech.cyanbat.resources.boss_naga_tide
-import at.smiech.cyanbat.resources.boss_sand_wyrm
-import at.smiech.cyanbat.resources.boss_sand_wyrm_brood
-import at.smiech.cyanbat.resources.boss_sand_wyrm_enraged
-import at.smiech.cyanbat.resources.boss_sand_wyrm_falls
-import at.smiech.cyanbat.resources.boss_sky_viper
-import at.smiech.cyanbat.resources.boss_sky_viper_enraged
-import at.smiech.cyanbat.resources.boss_sky_viper_falls
-import at.smiech.cyanbat.resources.boss_sky_viper_rain
-import at.smiech.cyanbat.resources.hud_boss
-import at.smiech.cyanbat.resources.hud_level
-import at.smiech.cyanbat.resources.hud_wave
-import at.smiech.cyanbat.resources.hud_wave_endless
-import at.smiech.cyanbat.resources.level_up_choose
-import at.smiech.cyanbat.resources.level_up_title
-import at.smiech.cyanbat.resources.pause_quit
-import at.smiech.cyanbat.resources.pause_quit_button
-import at.smiech.cyanbat.resources.pause_resume
-import at.smiech.cyanbat.resources.pause_title
-import at.smiech.cyanbat.resources.prompt_choose
-import at.smiech.cyanbat.resources.prompt_continue
-import at.smiech.cyanbat.resources.prompt_menu
-import at.smiech.cyanbat.resources.prompt_next_stage
-import at.smiech.cyanbat.resources.prompt_resume
-import at.smiech.cyanbat.resources.prompt_take
 import at.smiech.cyanbat.resources.score
-import at.smiech.cyanbat.resources.stage_5_name
-import at.smiech.cyanbat.resources.stage_complete_continue
-import at.smiech.cyanbat.resources.stage_complete_endless
-import at.smiech.cyanbat.resources.stage_complete_fresh_start
-import at.smiech.cyanbat.resources.stage_complete_menu
-import at.smiech.cyanbat.resources.stage_complete_next
-import at.smiech.cyanbat.resources.stage_complete_title
-import at.smiech.cyanbat.resources.stage_highscore
 import at.smiech.cyanbat.scenery.Day
 import at.smiech.cyanbat.scenery.EndlessScenery
 import at.smiech.cyanbat.service.Blow
@@ -106,10 +54,6 @@ import at.smiech.cyanbat.service.ObstacleGenerator
 import at.smiech.cyanbat.service.SkyViperBrain
 import at.smiech.cyanbat.service.StageProgression
 import at.smiech.cyanbat.service.Wreckage
-import at.smiech.cyanbat.util.ACHIEVEMENT_NOTICE_FONT_SIZE
-import at.smiech.cyanbat.util.ACHIEVEMENT_NOTICE_SECONDS
-import at.smiech.cyanbat.util.ACHIEVEMENT_NOTICE_Y
-import at.smiech.cyanbat.util.BANNER_FONT_SIZE
 import at.smiech.cyanbat.util.BAT_DEATH_FRAME_COUNT
 import at.smiech.cyanbat.util.BAT_DEATH_FRAME_SECONDS
 import at.smiech.cyanbat.util.BAT_FRAME_WIDTH
@@ -152,33 +96,16 @@ import at.smiech.cyanbat.util.IMPACT_LEAD
 import at.smiech.cyanbat.util.KNOCK_PIXELS
 import at.smiech.cyanbat.util.LEAP_REACH
 import at.smiech.cyanbat.util.LEAST_KNOCK
-import at.smiech.cyanbat.util.LETTERBOX_HEIGHT
 import at.smiech.cyanbat.util.LETTERBOX_SECONDS
 import at.smiech.cyanbat.util.MOST_KNOCK
 import at.smiech.cyanbat.util.MUZZLE_FLASH_BLOOM
 import at.smiech.cyanbat.util.MUZZLE_FLASH_RADIUS
 import at.smiech.cyanbat.util.MUZZLE_FLASH_SECONDS
-import at.smiech.cyanbat.util.PAUSE_BUTTON_FILL
-import at.smiech.cyanbat.util.PAUSE_BUTTON_RADIUS
-import at.smiech.cyanbat.util.PAUSE_BUTTON_SIGN_COLOR
 import at.smiech.cyanbat.util.PAUSE_BUTTON_TOUCH_BOTTOM
 import at.smiech.cyanbat.util.PAUSE_BUTTON_TOUCH_LEFT
-import at.smiech.cyanbat.util.PAUSE_BUTTON_X
-import at.smiech.cyanbat.util.PAUSE_BUTTON_Y
-import at.smiech.cyanbat.util.PAUSE_DIM
 import at.smiech.cyanbat.util.PLAYER_SHOT_VARIANT
-import at.smiech.cyanbat.util.POWER_UP_ARMING_SECONDS
-import at.smiech.cyanbat.util.POWER_UP_CARD_GAP
-import at.smiech.cyanbat.util.POWER_UP_CARD_HEIGHT
-import at.smiech.cyanbat.util.POWER_UP_CARD_PADDING
-import at.smiech.cyanbat.util.POWER_UP_CARD_TOP
-import at.smiech.cyanbat.util.POWER_UP_CARD_WIDTH
 import at.smiech.cyanbat.util.POWER_UP_DROP_FRAME
 import at.smiech.cyanbat.util.POWER_UP_GRACE_SECONDS
-import at.smiech.cyanbat.util.QUIT_BUTTON_HEIGHT
-import at.smiech.cyanbat.util.QUIT_BUTTON_SLOP
-import at.smiech.cyanbat.util.QUIT_BUTTON_TOP
-import at.smiech.cyanbat.util.QUIT_BUTTON_WIDTH
 import at.smiech.cyanbat.util.RECOIL_FROM
 import at.smiech.cyanbat.util.RECOIL_MOST
 import at.smiech.cyanbat.util.RESUME_ARMING_SECONDS
@@ -196,13 +123,6 @@ import at.smiech.cyanbat.util.SHOT_FRAME_WIDTH
 import at.smiech.cyanbat.util.SHOT_SPEED
 import at.smiech.cyanbat.util.STAGE_COMPLETE_ARMING_SECONDS
 import at.smiech.cyanbat.util.STAGE_COMPLETE_DELAY_SECONDS
-import at.smiech.cyanbat.util.STAGE_TIMER_FONT_SIZE
-import at.smiech.cyanbat.util.STICK_BASE_COLOR
-import at.smiech.cyanbat.util.STICK_KNOB_HELD_COLOR
-import at.smiech.cyanbat.util.STICK_KNOB_RADIUS
-import at.smiech.cyanbat.util.STICK_RIM_COLOR
-import at.smiech.cyanbat.util.STICK_RIM_HELD_COLOR
-import at.smiech.cyanbat.util.STICK_SHADOW_COLOR
 import at.smiech.cyanbat.util.TICK_INITIAL
 import at.smiech.cyanbat.util.TRAIL_SEGMENT_HEIGHT_FRACTION
 import at.smiech.cyanbat.util.TRAIL_SEGMENT_WIDTH_FRACTION
@@ -212,10 +132,8 @@ import at.smiech.cyanbat.util.VICTORY_FANFARE_DELAY_SECONDS
 import at.smiech.cyanbat.util.WAKE_FORCE
 import at.smiech.cyanbat.util.WAKE_HARMLESS_FROM
 import at.smiech.cyanbat.util.WAKE_REHIT_SECONDS
-import at.smiech.cyanbat.util.WAVE_BANNER_SECONDS
 import at.smiech.cyanbat.util.WOUNDED_FIRE_RATE
 import at.smiech.cyanbat.util.WOUNDED_PACE
-import at.smiech.cyanbat.util.XP_BAR_HEIGHT
 import at.smiech.cyanbat.util.XP_PER_BOSS
 import at.smiech.cyanbat.util.orbFrameSize
 import at.smiech.cyanbat.util.shotFrameHeight
@@ -224,9 +142,8 @@ import at.smiech.engine.EngineColors
 import at.smiech.engine.Game
 import at.smiech.engine.GameButton
 import at.smiech.engine.Graphics
+import at.smiech.engine.Input
 import at.smiech.engine.InputMethod
-import at.smiech.engine.LayeredMusic
-import at.smiech.engine.Music
 import at.smiech.engine.Pixmap
 import at.smiech.engine.Screen
 import at.smiech.engine.TouchButton
@@ -277,21 +194,21 @@ import at.smiech.engine.ecs.WeaponSystem
 import at.smiech.engine.ecs.World
 import at.smiech.engine.ecs.WoundComponent
 import at.smiech.engine.ecs.WoundSystem
+import at.smiech.engine.math.DEGREES_PER_RADIAN
 import at.smiech.engine.math.Rect
 import at.smiech.engine.math.Vector2
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.StringResource
 import kotlin.math.atan2
 import kotlin.math.ceil
 import kotlin.math.hypot
 import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.random.Random
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 /**
  * One run through one stage.
@@ -327,6 +244,12 @@ class GameScreen(
 
     /** The run's entities and systems. */
     private val world = World()
+
+    // Resolved once, for what the run itself does to many entities every tick; see [World.mapper].
+    private val weights = world.mapper(WeightComponent::class)
+    private val velocities = world.mapper(VelocityComponent::class)
+    private val transforms = world.mapper(TransformComponent::class)
+    private val colliders = world.mapper(CollisionComponent::class)
 
     /** Whether the stage is flown in the dark, where whatever gives off light carries one. */
     private val lit = currentStage.lighting != null
@@ -387,21 +310,23 @@ class GameScreen(
         get() = enmGen.progression
 
     /** Spawns the stage's waves and its boss, and keeps the stage clock. */
-    val enmGen = EnemyGenerator(
+    val enmGen: EnemyGenerator = EnemyGenerator(
         xSpawnPosition = game.frameBufferWidth,
         worldHeight = game.frameBufferHeight,
         factory,
         currentStage.enemySheet,
         progression = course?.next() ?: StageProgression.forStage(currentStage.id, difficulty),
-        onWaveChanged = { wave -> announce(text.format(Res.string.banner_wave, wave.index + 1)) },
+        onWaveChanged = { wave ->
+            banner.show(text.format(Res.string.banner_wave, wave.index + 1))
+        },
         onBossSpawned = {
-            announce(text[bossName()])
-            onBossMusic()
+            banner.show(text[enmGen.bossKind.arrivalBanner])
+            music.onBossArrived()
         },
         bossPixmap = currentStage.bossSheet,
         onBossPhaseChanged = { phase ->
-            announce(text[bossPhaseBanner(phase)])
-            director?.onBossPhaseChanged()
+            banner.show(text[enmGen.bossKind.phaseBanner(phase)])
+            music.onBossPhaseChanged()
         },
         onBossWindup = { sounds.play(SoundEffect.IMP_WINDUP) },
         encorePixmap = currentStage.encoreSheet,
@@ -462,8 +387,9 @@ class GameScreen(
     private var roundBreak = 0f
     private var breakSeconds = 0f
 
-    /** The order the endless stage's remixes take their turns in, shuffled for the run. */
-    private val remixOrder = currentStage.playlist.drop(1).shuffled(Random.Default)
+    /** What the run plays, from its first note to the game over track; see [RunMusic]. */
+    private val music: RunMusic =
+        RunMusic(game, env, currentStage, enmGen, round = { course?.let { it.rounds - 1 } })
 
     /** Spawns the stage's obstacles. */
     private val obsGen = ObstacleGenerator(
@@ -474,27 +400,6 @@ class GameScreen(
         dayPosition = ::dayPosition,
         scenery = scenery,
     )
-
-    /**
-     * The stage's music, opened the first time it plays, so a run with music off reads no stems.
-     * Owned by the run rather than the assets, and disposed with the screen.
-     */
-    private var music: LayeredMusic? = null
-
-    /** Turns the run into the music's layers; see [MusicDirector]. Opened with [music]. */
-    private var director: MusicDirector? = null
-
-    /**
-     * The fanfare of a won stage, opened when it first plays; see [GameAssets.VICTORY_MUSIC]. Owned
-     * and disposed like [music].
-     */
-    private var fanfare: Music? = null
-
-    /** Set when a pause cut the fanfare short, so that resuming carries it on; see [setPaused]. */
-    private var fanfareHeld = false
-
-    /** [fanfareHeld], for the game over track, which plays from the bat's death on. */
-    private var gameOverMusicHeld = false
 
     /**
      * Set as the run gives way to the [GameOverScreen], which takes over the game over track: it
@@ -511,9 +416,8 @@ class GameScreen(
     /** Seconds left of the stage's name across the frame at the start of the run. */
     private var stageNameDisplayTime = 3.0f
 
-    /** The wave or boss announcement currently on screen, and what is left of its time. */
-    private var bannerText: String? = null
-    private var bannerTime = 0f
+    /** The wave or boss announcement currently on screen; see [Banner]. */
+    private val banner = Banner()
 
     /**
      * Set when the stage's boss goes down. The run is won: it plays on for
@@ -588,24 +492,8 @@ class GameScreen(
      */
     private var pendingLevelUps = 0
 
-    /** The power-ups currently on offer, or empty when the run is not waiting on a choice. */
-    private var offer: List<PowerUp> = emptyList()
-
-    /** Time before the level up dialog will accept a tap; see [handlePowerUpChoice]. */
-    private var offerArmingTime = 0f
-
-    /**
-     * The card the level up dialog's cursor is on, for a keyboard or a controller: moved by the
-     * arrows, the d-pad or the stick, and taken by Confirm. It starts on the leftmost, which
-     * Confirm took before there was a cursor.
-     */
-    private var offerCursor = 0
-
-    /**
-     * Which way the stick or the keys leaned as the cursor last moved: -1, 0 or 1. The cursor moves
-     * once a lean, so a player still steering as the dialog opens moves it only by leaning again.
-     */
-    private var offerLean = 0
+    /** The dialog those are spent in, while one is up; see [LevelUpDialog]. */
+    private val levelUp = LevelUpDialog(game.frameBufferWidth)
 
     /**
      * Taps on whichever overlay is up: level up, pause or stage complete. One detector is enough,
@@ -685,12 +573,8 @@ class GameScreen(
      */
     private val earnedThisFrame = mutableListOf<Achievement>()
 
-    /**
-     * The achievements still to be named along the bottom of the frame, the first one now, and how
-     * long it has been up; see [drawAchievementNotice].
-     */
-    private val notices = ArrayDeque<Achievement>()
-    private var noticeTime = 0f
+    /** The achievements still to be named; see [AchievementNotices]. */
+    private val notices = AchievementNotices()
 
     /** Whether anything has hurt the bat this run, which [Achievement.UNTOUCHABLE] asks it not to. */
     private var batHit = false
@@ -716,8 +600,14 @@ class GameScreen(
     private val quitButtonShown: Boolean
         get() = pauseButton.enabled && inputMethod == InputMethod.TOUCH
 
-    /** The button prompts the overlays draw; see [inputMethod]. */
-    private val prompts by lazy { ButtonPrompts(g) }
+    /** The run's readouts; see [RunHud]. */
+    private val hud = RunHud()
+
+    /** The pause screen; see [PauseOverlay]. */
+    private val pauseOverlay = PauseOverlay(game.frameBufferWidth)
+
+    /** What the overlays and the HUD are drawn with; see [OverlayPen]. */
+    private val pen by lazy { OverlayPen(g, text, game.frameBufferWidth, game.frameBufferHeight) }
 
     /**
      * What the player last played with, whose buttons the overlays name: touch says it in words, a
@@ -906,7 +796,7 @@ class GameScreen(
         scenery?.onThunder = { sounds.play(SoundEffect.THUNDER) }
 
         followHour()
-        startStageMusic()
+        music.play()
         initStats()
     }
 
@@ -965,13 +855,13 @@ class GameScreen(
     /** Sparks off the bat's shots that Heavy Rounds has made heavy; see [Wreckage.shed]. */
     private fun shedFromHeavyShots() {
         if (loadout.shotSizeLevel == 0) return
-        for (id in world.query(WeightComponent::class, VelocityComponent::class)) {
-            if (collisionGroupOf(id) != CollisionGroup.PLAYER_PROJECTILE) continue
-            val rect = world.getComponent(id, TransformComponent::class)?.rect ?: continue
-            val weight = world.getComponent(id, WeightComponent::class)?.weight ?: continue
-            val velocity = world.getComponent(id, VelocityComponent::class)?.velocity ?: continue
+        world.forEach(weights, velocities, transforms, colliders) { id ->
+            if (colliders.require(id).group != CollisionGroup.PLAYER_PROJECTILE) return@forEach
+            val rect = transforms.require(id).rect
+            val weight = weights.require(id).weight
+            val velocity = velocities.require(id).velocity
             val speed = hypot(velocity.x, velocity.y)
-            if (speed <= 0f) continue
+            if (speed <= 0f) return@forEach
             wreckage.shed(
                 rect,
                 velocity.x / speed,
@@ -1462,7 +1352,7 @@ class GameScreen(
 
     /** [id]'s collision group, or null for something that collides with nothing. */
     private fun collisionGroupOf(id: EntityId): CollisionGroup? =
-        world.getComponent(id, CollisionComponent::class)?.group
+        colliders[id]?.group
 
     /**
      * What [id] deals to whatever it runs into. Everything a wave spawns carries a
@@ -1846,7 +1736,7 @@ class GameScreen(
             control.hitCooldown = loadout.hitCooldownSeconds
             scoring.registerPlayerHit()
             batHit = true
-            director?.onPlayerHit()
+            music.onPlayerHit()
             // Poisoned, a blow stirs the venom up, and the frame swims for a moment.
             poison.surge()
 
@@ -1898,7 +1788,7 @@ class GameScreen(
             (health.maxHitPoints * REVIVE_HEALTH_FRACTION).roundToInt().coerceAtLeast(1)
         world.getComponent(batId, PlayerControlComponent::class)?.hitCooldown =
             loadout.hitCooldownSeconds
-        announce(text[Res.string.banner_second_life])
+        banner.show(text[Res.string.banner_second_life])
         return true
     }
 
@@ -1929,18 +1819,16 @@ class GameScreen(
      * round begins; see [beginNextRound]. The Sky Viper's venom lifts as it falls.
      */
     private fun endRound() {
-        val falls = bossFalls()
+        val falls = enmGen.bossKind.fallBanner
         val viper = enmGen.bossKind == BossKind.SKY_VIPER
         wreckBoss()
         scoring.awardStageCleared()
         awardExperience(XP_PER_BOSS)
         if (viper) poison.cure()
-        music?.dispose()
-        music = null
-        director = null
+        music.stop()
         roundBreak = ENDLESS_ROUND_BREAK_SECONDS
         breakSeconds = 0f
-        announce(text[falls], seconds = STAGE_COMPLETE_DELAY_SECONDS)
+        banner.show(text[falls], seconds = STAGE_COMPLETE_DELAY_SECONDS)
     }
 
     /**
@@ -1952,7 +1840,9 @@ class GameScreen(
         breakSeconds += tick
         aftershocks(before, breakSeconds)
         driftWreck()
-        if (before < VICTORY_FANFARE_DELAY_SECONDS && breakSeconds >= VICTORY_FANFARE_DELAY_SECONDS) playFanfare()
+        if (before < VICTORY_FANFARE_DELAY_SECONDS &&
+                breakSeconds >= VICTORY_FANFARE_DELAY_SECONDS
+        ) playFanfare()
         roundBreak -= tick
         if (roundBreak <= 0f) beginNextRound()
     }
@@ -1965,10 +1855,8 @@ class GameScreen(
         roundBreak = 0f
         val course = course ?: return
         enmGen.beginRound(course.next())
-        fanfare?.dispose()
-        fanfare = null
-        fanfareHeld = false
-        startStageMusic()
+        music.stopFanfare()
+        music.play()
     }
 
     /**
@@ -1981,7 +1869,7 @@ class GameScreen(
         stageComplete = true
         finalStageSeconds = enmGen.elapsedSeconds
         // Read before the boss is forgotten.
-        val falls = bossFalls()
+        val falls = enmGen.bossKind.fallBanner
         wreckBoss()
         scoring.awardStageCleared()
         // Banked though the run ends here: a boss worth nothing would read as one
@@ -2005,10 +1893,10 @@ class GameScreen(
 
         // The music stops dead on the kill and the blast fills the silence; the fanfare follows
         // (see [playOutVictory]).
-        music?.pause()
+        music.pause()
         // Its fall is announced and held until the overlay, so the seconds between read as the
         // victory rather than a hang.
-        announce(text[falls], seconds = STAGE_COMPLETE_DELAY_SECONDS)
+        banner.show(text[falls], seconds = STAGE_COMPLETE_DELAY_SECONDS)
     }
 
     /**
@@ -2017,17 +1905,15 @@ class GameScreen(
      * [playInterlude]), at the end of which the second boss's fight begins.
      */
     private fun beginInterlude() {
-        val falls = bossFalls()
+        val falls = enmGen.bossKind.fallBanner
         // Begun first, so what goes up with the boss is not heard over its blast.
         interlude = Interlude()
         wreckBoss()
         // As much as any boss is worth; what it buys is offered in the interlude.
         awardExperience(XP_PER_BOSS)
         // The boss's own piece is done with. The second's fight opens it again from the top.
-        music?.dispose()
-        music = null
-        director = null
-        announce(text[falls])
+        music.stop()
+        banner.show(text[falls])
     }
 
     /**
@@ -2111,59 +1997,6 @@ class GameScreen(
     /** The stage after this one, or null when this is the last. */
     private val nextStageId: Int?
         get() = (currentStage.id + 1).takeIf { env.assets.hasStageAfter(currentStage.id) }
-
-    /** What the boss the stage is on is called, which is the banner it arrives on. */
-    private fun bossName(): StringResource = when (enmGen.bossKind) {
-        BossKind.MOTH_QUEEN -> Res.string.boss_moth_queen
-        BossKind.CACO_IMP -> Res.string.boss_caco_imp
-        BossKind.SAND_WYRM -> Res.string.boss_sand_wyrm
-        BossKind.NAGA -> Res.string.boss_naga
-        BossKind.SKY_VIPER -> Res.string.boss_sky_viper
-    }
-
-    /**
-     * The banner the boss the stage is on falls under: a whole line rather than its name plus a
-     * word, since in some languages the word has to agree with the name.
-     */
-    private fun bossFalls(): StringResource = when (enmGen.bossKind) {
-        BossKind.MOTH_QUEEN -> Res.string.boss_moth_queen_falls
-        BossKind.CACO_IMP -> Res.string.boss_caco_imp_falls
-        BossKind.SAND_WYRM -> Res.string.boss_sand_wyrm_falls
-        BossKind.NAGA -> Res.string.boss_naga_falls
-        BossKind.SKY_VIPER -> Res.string.boss_sky_viper_falls
-    }
-
-    /** What a boss announces on entering phase [phase]. */
-    private fun bossPhaseBanner(phase: Int): StringResource = when (enmGen.bossKind) {
-        BossKind.SKY_VIPER ->
-            if (phase >= 3) Res.string.boss_sky_viper_enraged else Res.string.boss_sky_viper_rain
-
-        BossKind.CACO_IMP -> when (phase) {
-            2 -> Res.string.boss_caco_imp_charges
-            3 -> Res.string.boss_caco_imp_embers
-            4 -> Res.string.boss_caco_imp_fire_shield
-            else -> Res.string.boss_caco_imp_blazes
-        }
-
-        BossKind.MOTH_QUEEN ->
-            if (phase >= 3) Res.string.boss_moth_queen_enraged else Res.string.boss_moth_queen_swarm
-
-        BossKind.SAND_WYRM ->
-            if (phase >= 3) Res.string.boss_sand_wyrm_enraged else Res.string.boss_sand_wyrm_brood
-
-        BossKind.NAGA -> when (phase) {
-            2 -> Res.string.boss_naga_strikes
-            3 -> Res.string.boss_naga_brood
-            4 -> Res.string.boss_naga_tide
-            else -> Res.string.boss_naga_enraged
-        }
-    }
-
-    /** Puts [text] up over the run for [seconds], replacing whatever was there. */
-    private fun announce(text: String, seconds: Float = WAVE_BANNER_SECONDS) {
-        bannerText = text
-        bannerTime = seconds
-    }
 
     /**
      * Puts the bat into its death throes: the limp sheet, played once, and a tumbling fall.
@@ -2255,10 +2088,7 @@ class GameScreen(
         finalStageSeconds = enmGen.elapsedSeconds
 
         sounds.play(SoundEffect.BAT_DEATH)
-        music?.pause()
-        if (env.audioSettings.musicEnabled) {
-            env.assets.audio.gameOverMusic.play()
-        }
+        music.playGameOver()
     }
 
     /**
@@ -2357,7 +2187,7 @@ class GameScreen(
     private fun keepAchievements() {
         if (earnedThisFrame.isEmpty()) return
         env.achievements.unlockAsync(earnedThisFrame.toList(), g.capture())
-        notices.addAll(earnedThisFrame)
+        notices.add(earnedThisFrame)
         earnedThisFrame.clear()
     }
 
@@ -2375,6 +2205,24 @@ class GameScreen(
         enemyEscaped = true
     }
 
+    /**
+     * Moves the run on by [deltaTime] in whole ticks, keeping the rest for the next frame: each
+     * steps the world, steered by [input], and then does [afterWorld], which says whether the
+     * frame's next tick is to follow. The one way the run moves, so whatever has to hold wherever
+     * the world is ticked is done here.
+     */
+    private inline fun runTicks(deltaTime: Float, input: Input?, afterWorld: () -> Boolean) {
+        advanced = true
+        tickTime += deltaTime
+        while (tickTime > tick) {
+            tickTime -= tick
+            contactClock += tick
+            world.update(tick, input)
+            ticking = true
+            if (!afterWorld()) break
+        }
+    }
+
     override fun update(deltaTime: Float) {
         // Set by whichever way below moves the run on; every other returns with the run held. A run
         // held last frame waits for a tick before it is drawn between two again.
@@ -2384,8 +2232,8 @@ class GameScreen(
         stick.enabled = env.steeringSettings.touchSteering == TouchSteering.STICK
         stick.radius = env.steeringSettings.stickSensitivity.radius
         // Ahead of every early return: the music plays on, muffled, under the level-up dialog.
-        silenceMusicIfOff()
-        steerMusic(deltaTime)
+        music.silenceIfOff()
+        music.steer(deltaTime, scoring.multiplier, suspended = levelUp.isOpen)
         // The sound effects' clock; it may run through a pause, since nothing plays then.
         sounds.advance(deltaTime)
 
@@ -2413,8 +2261,8 @@ class GameScreen(
         // An owed level up is offered before anything moves, so the pick changes the fight the
         // player is in. A shot still in the air can buy one for a bat on its way down, which has no
         // fight left to change.
-        if (offer.isEmpty() && pendingLevelUps > 0 && batRect() != null) openLevelUpOffer()
-        if (offer.isNotEmpty()) {
+        if (!levelUp.isOpen && pendingLevelUps > 0 && batRect() != null) openLevelUpOffer()
+        if (levelUp.isOpen) {
             handlePowerUpChoice(deltaTime)
             return
         }
@@ -2422,17 +2270,9 @@ class GameScreen(
         if (stageNameDisplayTime > 0) {
             stageNameDisplayTime -= deltaTime
         }
-        if (bannerTime > 0) {
-            bannerTime -= deltaTime
-        }
+        banner.update(deltaTime)
 
-        advanced = true
-        tickTime += deltaTime
-        while (tickTime > tick) {
-            tickTime -= tick
-            contactClock += tick
-            world.update(tick, game.input)
-            ticking = true
+        runTicks(deltaTime, game.input) {
             regenerate(tick)
             // After the world, so a kill or a hit in this tick's collisions shows on this tick.
             comboMeter.update(tick, scoring.hitStreak, scoring.multiplier)
@@ -2455,11 +2295,8 @@ class GameScreen(
             // the score. The frame's remaining ticks are dropped: from the next frame the run
             // plays out its victory; see [playOutVictory]. A first boss down drops them too, and
             // from the next frame the run plays its interlude; see [playInterlude].
-            if (stageComplete) {
-                saveHighscore()
-                break
-            }
-            if (interlude != null) break
+            if (stageComplete) saveHighscore()
+            !stageComplete && interlude == null
         }
 
         val health = world.getComponent(batId, HealthComponent::class)!!
@@ -2479,96 +2316,22 @@ class GameScreen(
     /** Draws the next owed level up, freezing the run until the player has taken something. */
     private fun openLevelUpOffer() {
         pendingLevelUps--
-        offer = PowerUp.offer(loadout)
-        offerArmingTime = POWER_UP_ARMING_SECONDS
-        offerCursor = 0
-        offerLean = leanOf(game.input?.controls?.moveX ?: 0f)
+        levelUp.open(PowerUp.offer(loadout), game.input?.controls)
         overlayTaps.reset()
-        // The music plays on, muffled while the offer is up; [steerMusic] reads that off the offer.
-    }
-
-    /** Hands the director where the run stands, once a frame; see [MusicDirector]. */
-    private fun steerMusic(deltaTime: Float) {
-        director?.update(
-            deltaTime,
-            waveIndex = enmGen.currentWave.index,
-            comboMultiplier = scoring.multiplier,
-            bossFight = enmGen.bossSpawned,
-            suspended = offer.isNotEmpty(),
-        )
+        // The music plays on, muffled while the offer is up; [update] steers it by that.
     }
 
     /**
-     * Reads a pick off the level-up dialog: a tap on a card, its number key, or Confirm on the card
-     * the cursor is on.
-     *
-     * Armed on a delay, like the pause overlay, so the finger that was steering when it opened does
-     * not pick. It cannot be dismissed without picking: the pick is the reward.
+     * Reads a pick off the level-up dialog. A pick makes the bat match it and hands the run back,
+     * with a moment's grace before anything can hurt the bat: the run picks up where the dialog
+     * froze it, and the finger that tapped a card has let go of the bat.
      */
     private fun handlePowerUpChoice(deltaTime: Float) {
-        offerArmingTime -= deltaTime
-
         val input = game.input
-        val controls = input?.controls
-        // Read whether or not they can act yet, so no backlog reaches the run when the dialog
-        // closes. Only taps begun on the dialog count; see [TapDetector].
-        val touches = overlayTaps.taps(input?.touchEvents.orEmpty())
-        // CONFIRM takes the card under the cursor, which the arrows, the d-pad and the stick move:
-        // a pad has no number keys. Moved while the dialog is still arming, since moving takes
-        // nothing.
-        val confirmed = controls?.consumePress(GameButton.CONFIRM) == true
-        val pressed = GameButton.CHOICES.map { controls?.consumePress(it) == true }
-        moveOfferCursor(controls?.moveX ?: 0f)
-
-        if (offerArmingTime > 0f) return
-
-        val byKey = pressed.indexOfFirst { it }.takeIf { it >= 0 }
-            ?: offerCursor.takeIf { confirmed }
-        val chosen = byKey ?: touches.firstNotNullOfOrNull { cardIndexAt(it.x, it.y) }
-
-        if (chosen != null && chosen in offer.indices) choosePowerUp(offer[chosen])
-    }
-
-    /** Moves the level up's cursor a card the way [moveX] newly leans, if it does. */
-    private fun moveOfferCursor(moveX: Float) {
-        val lean = leanOf(moveX)
-        if (lean != 0 && lean != offerLean) {
-            offerCursor = (offerCursor + lean).coerceIn(0, offer.lastIndex.coerceAtLeast(0))
-        }
-        offerLean = lean
-    }
-
-    /** Which way [moveX] leans, -1, 0 or 1, counting only a stick pushed well over. */
-    private fun leanOf(moveX: Float): Int = when {
-        moveX <= -OFFER_CURSOR_LEAN -> -1
-        moveX >= OFFER_CURSOR_LEAN -> 1
-        else -> 0
-    }
-
-    /** Which card covers ([x], [y]) in framebuffer pixels, or null for a tap that missed. */
-    private fun cardIndexAt(x: Int, y: Int): Int? {
-        if (y < POWER_UP_CARD_TOP || y > POWER_UP_CARD_TOP + POWER_UP_CARD_HEIGHT) return null
-        return offer.indices.firstOrNull { index ->
-            val left = cardLeft(index)
-            x >= left && x <= left + POWER_UP_CARD_WIDTH
-        }
-    }
-
-    /** The left edge of card [index], with the row of them centered on the framebuffer. */
-    private fun cardLeft(index: Int): Int {
-        val stride = POWER_UP_CARD_WIDTH + POWER_UP_CARD_GAP
-        val rowWidth = offer.size * stride - POWER_UP_CARD_GAP
-        return (game.frameBufferWidth - rowWidth) / 2 + index * stride
-    }
-
-    /**
-     * Takes the pick, makes the bat match, and hands the run back, with a moment's grace before
-     * anything can hurt the bat: the run picks up where the dialog froze it, and the finger that
-     * tapped a card has let go of the bat.
-     */
-    private fun choosePowerUp(powerUp: PowerUp) {
-        takePowerUp(powerUp)
-        offer = emptyList()
+        val taps = overlayTaps.taps(input?.touchEvents.orEmpty())
+        val picked = levelUp.choose(deltaTime, input?.controls, taps) ?: return
+        takePowerUp(picked)
+        levelUp.close()
         InvulnerabilitySystem.grant(world, batId, POWER_UP_GRACE_SECONDS)
     }
 
@@ -2579,7 +2342,7 @@ class GameScreen(
     private fun takePowerUp(powerUp: PowerUp) {
         powerUp.applyTo(loadout)
         applyLoadout()
-        announce(text[powerUp.title])
+        banner.show(text[powerUp.title])
         // Only one with a ceiling can reach it, and from then on it is no longer offered.
         if (!powerUp.isAvailable(loadout)) earn(listOf(Achievement.MAXED_OUT))
     }
@@ -2708,29 +2471,24 @@ class GameScreen(
         if (before < VICTORY_FANFARE_DELAY_SECONDS && victorySeconds >= VICTORY_FANFARE_DELAY_SECONDS) {
             playFanfare()
         }
-        if (bannerTime > 0) bannerTime -= deltaTime
+        banner.update(deltaTime)
         if (letterbox > 0f) letterbox =
             (letterbox - deltaTime / LETTERBOX_SECONDS).coerceAtLeast(0f)
 
-        advanced = true
-        tickTime += deltaTime
-        while (tickTime > tick) {
-            tickTime -= tick
-            contactClock += tick
-            world.update(tick, game.input)
-            ticking = true
+        runTicks(deltaTime, game.input) {
             comboMeter.update(tick, scoring.hitStreak, scoring.multiplier)
             // A poisoned bat's venom lifts as the victory plays out.
             poison.update(tick)
             settle(tick)
             driftWreck()
+            true
         }
 
         if (stageCompleteShown) {
             stageCompleteArmingTime = STAGE_COMPLETE_ARMING_SECONDS
             overlayTaps.reset()
             // The overlay says it now, and nothing counts the banner down under it.
-            bannerTime = 0f
+            banner.clear()
         }
     }
 
@@ -2766,28 +2524,22 @@ class GameScreen(
      * rather than over the second boss's name as it arrives.
      */
     private fun playInterlude(interlude: Interlude, deltaTime: Float) {
-        if (interlude.offersDue && offer.isEmpty() && pendingLevelUps > 0) openLevelUpOffer()
-        if (offer.isNotEmpty()) {
+        if (interlude.offersDue && !levelUp.isOpen && pendingLevelUps > 0) openLevelUpOffer()
+        if (levelUp.isOpen) {
             handlePowerUpChoice(deltaTime)
             return
         }
         val before = interlude.seconds
         interlude.advance(deltaTime)
         aftershocks(before, interlude.seconds)
-        if (bannerTime > 0) bannerTime -= deltaTime
+        banner.update(deltaTime)
         letterbox = interlude.bars
         // Out of the player's hands, the bat takes none of what they do meanwhile, and none of it
         // is kept to reach the bat all at once when the fight begins.
         val held = interlude.holdsBat
         if (held) game.input?.touchEvents
 
-        advanced = true
-        tickTime += deltaTime
-        while (tickTime > tick) {
-            tickTime -= tick
-            contactClock += tick
-            world.update(tick, if (held) null else game.input)
-            ticking = true
+        runTicks(deltaTime, if (held) null else game.input) {
             if (held) holdBat(interlude)
             comboMeter.update(tick, scoring.hitStreak, scoring.multiplier)
             poison.update(tick)
@@ -2798,8 +2550,8 @@ class GameScreen(
             }
             enmGen.update(tick)
             driftWreck()
-            // The fight began in this tick.
-            if (this.interlude == null) break
+            // Until the fight begins, partway through the frame.
+            this.interlude != null
         }
     }
 
@@ -2848,7 +2600,7 @@ class GameScreen(
         world.addComponent(batId, HitFlashComponent(VENOM_FLASH_SECONDS, VENOM_FLASH_COLOR))
         sounds.play(SoundEffect.VENOM_BITE)
         env.haptics.vibrate(HIT_VIBRATION_MILLIS)
-        announce(text[Res.string.banner_poisoned])
+        banner.show(text[Res.string.banner_poisoned])
     }
 
     /**
@@ -2858,9 +2610,9 @@ class GameScreen(
      */
     private fun beginEncoreFight() {
         interlude = null
-        announce(text[bossName()])
+        banner.show(text[enmGen.bossKind.arrivalBanner])
         InvulnerabilitySystem.grant(world, batId, ENCORE_GRACE_SECONDS)
-        startStageMusic(bossArriving = true)
+        music.play(bossArriving = true)
     }
 
     /**
@@ -2885,14 +2637,11 @@ class GameScreen(
     }
 
     /**
-     * Hands playback to the victory's fanfare, opening it the first time; see [fanfare]. Not if
-     * the bat has gone down since the boss did: the game over track owns playback then.
+     * Hands playback to the victory's fanfare. Not if the bat has gone down since the boss did: the
+     * game over track owns playback then.
      */
     private fun playFanfare() {
-        if (!env.audioSettings.musicEnabled) return
-        if (batRect() == null) return
-        val audio = game.audio ?: return
-        (fanfare ?: audio.newMusic(GameAssets.VICTORY_MUSIC).also { fanfare = it }).play()
+        if (batRect() != null) music.playFanfare()
     }
 
     /**
@@ -2971,7 +2720,7 @@ class GameScreen(
         if (taps.isNotEmpty() && resumeArmingTime <= 0f) {
             // Where there is no Back, the pause screen's Quit button is the way out; a tap anywhere
             // else resumes, as it does everywhere.
-            if (quitButtonShown && taps.any { onQuitButton(it.x, it.y) }) {
+            if (quitButtonShown && taps.any { pauseOverlay.isOnQuit(it.x, it.y) }) {
                 saveHighscore()
                 env.onExitToMenu()
                 return true
@@ -2988,18 +2737,7 @@ class GameScreen(
         if (value) {
             resumeArmingTime = RESUME_ARMING_SECONDS
             overlayTaps.reset()
-            music?.pause()
-            // Held only while still playing: one that has ended would restart from the top.
-            if (fanfare?.isPlaying == true) {
-                fanfare?.pause()
-                fanfareHeld = true
-            }
-            // The bat is falling, and the game over track already plays; held as the fanfare is.
-            val gameOverMusic = env.assets.audio.gameOverMusic
-            if (gameOverMusic.isPlaying) {
-                gameOverMusic.pause()
-                gameOverMusicHeld = true
-            }
+            music.hold()
         } else {
             resumeMusic()
         }
@@ -3012,75 +2750,13 @@ class GameScreen(
      */
     private fun resumeMusic() {
         when {
-            batRect() == null -> if (gameOverMusicHeld) {
-                gameOverMusicHeld = false
-                env.assets.audio.gameOverMusic.play()
-            }
-
-            stageComplete -> if (fanfareHeld) {
-                fanfareHeld = false
-                fanfare?.play()
-            }
-
+            batRect() == null -> music.resumeGameOver()
+            stageComplete -> music.resumeFanfare()
             interlude != null -> Unit
-
             // Between endless rounds only the fanfare plays.
-            roundBreak > 0f -> if (fanfareHeld) {
-                fanfareHeld = false
-                fanfare?.play()
-            }
-
-            else -> startStageMusic()
+            roundBreak > 0f -> music.resumeFanfare()
+            else -> music.play()
         }
-    }
-
-    /**
-     * The pause overlay: the run dimmed, and how to resume or quit. With a keyboard or a
-     * controller, those are its buttons, drawn. Touched, they are said, and where there is no Back
-     * to quit with, quitting is a button, drawn as a power-up card is, as something to press.
-     */
-    private fun drawPauseOverlay() {
-        g.drawRect(0, 0, game.frameBufferWidth, game.frameBufferHeight, PAUSE_DIM)
-        drawCentered(text[Res.string.pause_title], 160, 30, EngineColors.CYAN)
-        val method = inputMethod
-        if (method != InputMethod.TOUCH) {
-            drawPrompt(method, PromptAction.RESUME, text[Res.string.prompt_resume], 195)
-            drawPrompt(method, PromptAction.BACK, text[Res.string.pause_quit_button], 219)
-            return
-        }
-        drawCentered(text[Res.string.pause_resume], 195, 15, EngineColors.WHITE)
-        if (!pauseButton.enabled) {
-            drawCentered(text[Res.string.pause_quit], 217, 15, EngineColors.WHITE)
-            return
-        }
-        val left = quitButtonLeft()
-        g.drawRect(left, QUIT_BUTTON_TOP, QUIT_BUTTON_WIDTH, QUIT_BUTTON_HEIGHT, CARD_FILL)
-        g.drawRect(left, QUIT_BUTTON_TOP, QUIT_BUTTON_WIDTH, 2, EngineColors.CYAN)
-        val label = text[Res.string.pause_quit_button]
-        drawCentered(label, QUIT_BUTTON_TOP + 21, 15, EngineColors.WHITE)
-    }
-
-    /** One prompt, [action]'s buttons for [method] and then [label], centered on [baseline]. */
-    private fun drawPrompt(
-        method: InputMethod,
-        action: PromptAction,
-        label: String,
-        baseline: Int,
-    ) {
-        val row = listOf(Prompt(action, label))
-        val center = game.frameBufferWidth / 2
-        prompts.drawCentered(method, row, center, baseline, 15, EngineColors.WHITE)
-    }
-
-    /** The left edge of the pause screen's Quit button, which is centered on the frame. */
-    private fun quitButtonLeft(): Int = (game.frameBufferWidth - QUIT_BUTTON_WIDTH) / 2
-
-    /** Whether a tap at ([x], [y]) lands on the pause screen's Quit button, or near enough. */
-    private fun onQuitButton(x: Int, y: Int): Boolean {
-        val left = quitButtonLeft()
-        return x >= left - QUIT_BUTTON_SLOP && x < left + QUIT_BUTTON_WIDTH + QUIT_BUTTON_SLOP &&
-                y >= QUIT_BUTTON_TOP - QUIT_BUTTON_SLOP &&
-                y < QUIT_BUTTON_TOP + QUIT_BUTTON_HEIGHT + QUIT_BUTTON_SLOP
     }
 
     /** Raises [highscore] to the run's score if it beat it, and stores it. */
@@ -3092,198 +2768,6 @@ class GameScreen(
         // Not on screenScope: this runs moments before the screen is disposed, and the write has to
         // outlive it.
         env.highscores.saveAsync(currentStage.id, highscore)
-    }
-
-    /**
-     * The banner a new wave or the boss arrives on, held for [WAVE_BANNER_SECONDS]. Outlined, since
-     * it lands over anything, and centered by its measured width.
-     */
-    private fun drawBanner(text: String) {
-        g.drawOutlinedString(
-            text,
-            centeredX(text, BANNER_FONT_SIZE),
-            game.frameBufferHeight / 3,
-            BANNER_FONT_SIZE,
-            EngineColors.YELLOW,
-        )
-    }
-
-    /**
-     * Draws [text] centered across the frame by its measured width, as every overlay line is: the
-     * platforms' faces disagree on widths, so no fixed x is centered in all of them.
-     */
-    private fun drawCentered(text: String, y: Int, fontSize: Int, color: Int) {
-        g.drawString(text, centeredX(text, fontSize), y, fontSize, color)
-    }
-
-    /** The x that centers [text] at [fontSize] on the framebuffer. */
-    private fun centeredX(text: String, fontSize: Int): Int =
-        (game.frameBufferWidth - g.measureString(text, fontSize)) / 2
-
-    /**
-     * The stage complete overlay: the run's total against the stage's highscore, and the way on.
-     * Drawn over the stage, so the boss's wreckage is still clearing behind it.
-     */
-    private fun drawStageCompleteOverlay() {
-        g.drawRect(0, 0, game.frameBufferWidth, game.frameBufferHeight, PAUSE_DIM)
-        drawCentered(text[Res.string.stage_complete_title], 140, 30, EngineColors.YELLOW)
-        drawCentered(text[currentStage.name], 170, 15, EngineColors.CYAN)
-
-        val score = text.format(Res.string.score, scoring.score)
-        // Already raised by this run if it set the record, so the two numbers then match.
-        val record = text.format(Res.string.stage_highscore, highscore)
-        // The two share a left edge and are centered as one block, by the wider, so they do not
-        // stagger.
-        val width = maxOf(g.measureString(score, 20), g.measureString(record, 15))
-        val left = (game.frameBufferWidth - width) / 2
-        g.drawString(score, left, 195, 20, EngineColors.WHITE)
-        g.drawString(record, left, 217, 15, EngineColors.CYAN)
-
-        val next = nextStageId
-        val method = inputMethod
-        if (method != InputMethod.TOUCH) {
-            // The way on, and the way out, by their buttons.
-            val onward = when {
-                next == null -> text[Res.string.prompt_continue]
-                env.assets.stage(next).endless -> text[Res.string.stage_5_name]
-                else -> text.format(Res.string.prompt_next_stage, next)
-            }
-            drawPrompt(method, PromptAction.CONFIRM, onward, 247)
-            if (next != null) {
-                drawPrompt(method, PromptAction.BACK, text[Res.string.prompt_menu], 271)
-                val fresh = text[Res.string.stage_complete_fresh_start]
-                drawCentered(fresh, 296, 13, EngineColors.CYAN)
-            }
-        } else if (next != null) {
-            val onward = if (env.assets.stage(next).endless) {
-                text[Res.string.stage_complete_endless]
-            } else {
-                text.format(Res.string.stage_complete_next, next)
-            }
-            drawCentered(onward, 247, 15, EngineColors.WHITE)
-            drawCentered(text[Res.string.stage_complete_menu], 269, 15, EngineColors.WHITE)
-            drawCentered(text[Res.string.stage_complete_fresh_start], 294, 13, EngineColors.CYAN)
-        } else {
-            drawCentered(text[Res.string.stage_complete_continue], 247, 15, EngineColors.WHITE)
-        }
-    }
-
-    /**
-     * The level-up dialog: the bat's new level and the cards on offer, drawn into the frame and
-     * centered by measured width like the other overlays. Each card is its own tap target and
-     * carries no number; the number keys still pick by position, as a keyboard shortcut.
-     */
-    private fun drawPowerUpOffer() {
-        g.drawRect(0, 0, game.frameBufferWidth, game.frameBufferHeight, PAUSE_DIM)
-        drawCentered(
-            text.format(Res.string.level_up_title, progress.level),
-            90,
-            30,
-            EngineColors.YELLOW
-        )
-        drawCentered(text[Res.string.level_up_choose], 120, 15, EngineColors.WHITE)
-
-        offer.forEachIndexed { index, powerUp ->
-            drawPowerUpCard(index, powerUp)
-        }
-
-        // A keyboard or a controller picks with a cursor, ringing the card it is on, and says how.
-        val method = inputMethod
-        if (method == InputMethod.TOUCH || offer.isEmpty()) return
-        val cursor = offerCursor.coerceIn(0, offer.lastIndex)
-        drawRing(
-            cardLeft(cursor) - OFFER_CURSOR_GAP,
-            POWER_UP_CARD_TOP - OFFER_CURSOR_GAP,
-            POWER_UP_CARD_WIDTH + 2 * OFFER_CURSOR_GAP,
-            POWER_UP_CARD_HEIGHT + 2 * OFFER_CURSOR_GAP,
-        )
-        prompts.drawCentered(
-            method,
-            listOf(
-                Prompt(PromptAction.CHOOSE, text[Res.string.prompt_choose]),
-                Prompt(PromptAction.TAKE, text[Res.string.prompt_take]),
-            ),
-            game.frameBufferWidth / 2,
-            POWER_UP_CARD_TOP + POWER_UP_CARD_HEIGHT + 30,
-            15,
-            EngineColors.WHITE,
-        )
-    }
-
-    /** The level up's cursor: a two-pixel ring, in the yellow of the dialog's title. */
-    private fun drawRing(left: Int, top: Int, width: Int, height: Int) {
-        val color = EngineColors.YELLOW
-        g.drawRect(left, top, width, 2, color)
-        g.drawRect(left, top + height - 2, width, 2, color)
-        g.drawRect(left, top, 2, height, color)
-        g.drawRect(left + width - 2, top, 2, height, color)
-    }
-
-    /** Card [index] of the offer: its panel, title and wrapped description. */
-    private fun drawPowerUpCard(index: Int, powerUp: PowerUp) {
-        val left = cardLeft(index)
-        g.apply {
-            // A panel with a cyan lip, so a card reads as something to press rather than words
-            // over the run.
-            drawRect(left, POWER_UP_CARD_TOP, POWER_UP_CARD_WIDTH, POWER_UP_CARD_HEIGHT, CARD_FILL)
-            drawRect(left, POWER_UP_CARD_TOP, POWER_UP_CARD_WIDTH, 2, EngineColors.CYAN)
-
-            drawString(
-                text[powerUp.title],
-                left + POWER_UP_CARD_PADDING,
-                POWER_UP_CARD_TOP + 26,
-                14,
-                EngineColors.CYAN
-            )
-            // Wrapped by measured width, not character count: a count that fits in Arial runs off
-            // the card in the wider DejaVu Sans.
-            val description =
-                text.format(powerUp.describe(loadout), *powerUp.numbers.toTypedArray())
-            wrapWords(description, POWER_UP_CARD_WIDTH - 2 * POWER_UP_CARD_PADDING) {
-                measureString(
-                    it,
-                    11
-                )
-            }
-                .forEachIndexed { line, words ->
-                    drawString(
-                        words,
-                        left + POWER_UP_CARD_PADDING,
-                        POWER_UP_CARD_TOP + 48 + line * 14,
-                        11,
-                        EngineColors.WHITE
-                    )
-                }
-        }
-    }
-
-    /**
-     * The experience bar, along the top edge, a strip nothing else uses: read out of the corner of
-     * the eye, it says how close the next pick is without asking to be looked at.
-     */
-    private fun drawExperienceBar() {
-        val filled = (game.frameBufferWidth * progress.fraction).roundToInt()
-        g.drawRect(0, 0, game.frameBufferWidth, XP_BAR_HEIGHT, XP_BAR_EMPTY)
-        if (filled > 0) g.drawRect(0, 0, filled, XP_BAR_HEIGHT, EngineColors.CYAN)
-    }
-
-    /**
-     * The stage timer, top center, in minutes and seconds. Read off the wave readout's clock, so it
-     * holds still wherever the stage does and stops when the run ends; see [finalStageSeconds].
-     *
-     * Outlined, since stalactites and the bat pass through this strip, and white, so it does not
-     * run into the cyan bar above. Every digit has the same advance in the faces it is drawn in,
-     * so centering it by measured width does not jitter.
-     */
-    private fun drawStageTimer() {
-        val time = formatStageTime(finalStageSeconds ?: enmGen.elapsedSeconds)
-        g.drawOutlinedString(
-            time,
-            centeredX(time, STAGE_TIMER_FONT_SIZE),
-            20,
-            STAGE_TIMER_FONT_SIZE,
-            EngineColors.WHITE,
-        )
     }
 
     override fun present(deltaTime: Float) {
@@ -3298,75 +2782,58 @@ class GameScreen(
         g.drawShifted(shake.x, shake.y, drawRun)
         // The interlude's bars hide the HUD while they are in, as a cutscene would.
         if (letterbox > 0f) {
-            drawLetterbox()
+            g.drawLetterbox(letterbox, game.frameBufferWidth, game.frameBufferHeight)
         } else {
-            drawStats()
-            drawExperienceBar()
-            drawStageTimer()
-            drawStick()
-            drawPauseButton()
+            drawHud()
         }
         if (stageNameDisplayTime > 0) {
-            drawStageName()
+            // Across the middle of the frame, outlined like the banners because yellow does not
+            // read on the desert's pale noon sky.
+            val name = text[currentStage.name]
+            pen.drawCenteredOutlined(name, game.frameBufferHeight / 2, 30, EngineColors.YELLOW)
         }
-        bannerText?.takeIf { bannerTime > 0 }?.let { drawBanner(it) }
+        banner.draw(pen)
 
-        if (offer.isNotEmpty()) drawPowerUpOffer()
-        if (stageCompleteShown) drawStageCompleteOverlay()
-        if (paused) drawPauseOverlay()
+        if (levelUp.isOpen) levelUp.draw(pen, inputMethod, progress.level, loadout)
+        if (stageCompleteShown) {
+            val next = nextStageId?.let(env.assets::stage)
+            pen.drawStageComplete(inputMethod, currentStage, next, scoring.score, highscore)
+        }
+        if (paused) pauseOverlay.draw(pen, inputMethod, quitButton = pauseButton.enabled)
 
         // Last, so the frame as the player sees it is the picture of what it earned, and the notice
         // goes over everything else but is not in the picture.
         keepAchievements()
-        drawAchievementNotice(deltaTime)
+        notices.draw(pen, if (paused) 0f else deltaTime)
     }
 
-    /**
-     * Names the achievement just earned along the bottom of the frame, where nothing else is drawn,
-     * for [ACHIEVEMENT_NOTICE_SECONDS]; several earned at once are named one after another. The
-     * time stands still while the run is paused.
-     */
-    private fun drawAchievementNotice(deltaTime: Float) {
-        if (notices.isEmpty()) return
-        if (!paused) noticeTime += deltaTime
-        if (noticeTime >= ACHIEVEMENT_NOTICE_SECONDS) {
-            notices.removeFirst()
-            noticeTime = 0f
-        }
-        val achievement = notices.firstOrNull() ?: return
-        val line = text.format(Res.string.achievement_notice, text[achievement.title])
-        g.drawOutlinedString(
-            line,
-            centeredX(line, ACHIEVEMENT_NOTICE_FONT_SIZE),
-            ACHIEVEMENT_NOTICE_Y,
-            ACHIEVEMENT_NOTICE_FONT_SIZE,
-            EngineColors.YELLOW,
+    /** The run's readouts, and the touch controls over it; see [RunHud]. */
+    private fun drawHud() {
+        // Always shown, even at x1, so the player learns the multiplier exists. Drawn first, since
+        // its fire reaches up behind the lines above, and lowest in the column, so its growing
+        // count runs into nothing.
+        comboMeter.draw(g, 5, COMBO_BASELINE, text)
+        hud.drawStats(
+            pen,
+            scoring.score,
+            wave = shownWave(),
+            lastWave = if (currentStage.endless) RunHud.NO_LAST_WAVE else progression.bossWave,
+            level = progress.level,
+            experience = progress.fraction,
         )
+        // Read off the wave readout's clock, so it holds still wherever the stage does and stops
+        // when the run ends.
+        hud.drawTimer(pen, finalStageSeconds ?: enmGen.elapsedSeconds)
+        // Gone once the bat is down, with nothing left to fly or to pause.
+        if (world.getComponent(batId, HealthComponent::class)?.alive == true) g.drawStick(stick)
+        if (pauseButtonShown) g.drawPauseButton(pauseButton.held)
     }
 
-    /**
-     * The stick, while a thumb holds it: a dark disc ringed in light round where the thumb went
-     * down, as wide as the player's sensitivity makes it, and the knob where the thumb is now.
-     * See-through, since the bat flies under it, and cool, as everything of the player's is. Nothing
-     * at all while no thumb is down, so it is never in the way; and gone once the bat is down, with
-     * nothing left to fly.
-     *
-     * The disc is ringed in dark as well as light, so it reads on the desert's pale noon sky and in
-     * the cave's dark alike.
-     */
-    private fun drawStick() {
-        if (!stick.held) return
-        if (world.getComponent(batId, HealthComponent::class)?.alive != true) return
-        val radius = stick.radius.roundToInt()
-        circle(stick.centerX, stick.centerY, radius, STICK_BASE_COLOR, STICK_SHADOW_COLOR)
-        circle(stick.centerX, stick.centerY, radius - 1, null, STICK_RIM_HELD_COLOR)
-        circle(
-            stick.knobX,
-            stick.knobY,
-            STICK_KNOB_RADIUS,
-            STICK_KNOB_HELD_COLOR,
-            STICK_RIM_HELD_COLOR,
-        )
+    /** The wave the player is in, or the one that is coming between endless rounds, from one. */
+    private fun shownWave(): Int = when {
+        roundBreak > 0f -> progression.wavesBefore + progression.bossWave + 1
+        enmGen.bossSpawned -> RunHud.BOSS_WAVE
+        else -> enmGen.currentWave.index + 1
     }
 
     /**
@@ -3376,204 +2843,6 @@ class GameScreen(
     private val pauseButtonShown: Boolean
         get() = pauseButton.enabled && letterbox <= 0f &&
                 world.getComponent(batId, HealthComponent::class)?.alive == true
-
-    /**
-     * The pause button, where there is no Back to pause with: a dark disc ringed as the stick is,
-     * with the pause sign on it, cyan while a finger is on it. Gone once the bat is down, as the
-     * stick is, since there is no run left to pause, and while the interlude's bars are in.
-     */
-    private fun drawPauseButton() {
-        if (!pauseButtonShown) return
-        val x = PAUSE_BUTTON_X.toFloat()
-        val y = PAUSE_BUTTON_Y.toFloat()
-        val rim = if (pauseButton.held) STICK_RIM_HELD_COLOR else STICK_RIM_COLOR
-        val sign = if (pauseButton.held) STICK_KNOB_HELD_COLOR else PAUSE_BUTTON_SIGN_COLOR
-        circle(x, y, PAUSE_BUTTON_RADIUS, PAUSE_BUTTON_FILL, STICK_SHADOW_COLOR)
-        circle(x, y, PAUSE_BUTTON_RADIUS - 1, null, rim)
-        // Two bars, 3 by 9 pixels, 3 apart, square on the disc's center pixel.
-        g.drawRect(PAUSE_BUTTON_X - 4, PAUSE_BUTTON_Y - 4, 3, 9, sign)
-        g.drawRect(PAUSE_BUTTON_X + 2, PAUSE_BUTTON_Y - 4, 3, 9, sign)
-    }
-
-    /**
-     * A circle of [radius] whole frame pixels round ([x], [y]), filled with [fill] if there is one
-     * and ringed with [rim]. An odd number of pixels across, so it sits square on its center pixel.
-     */
-    private fun circle(x: Float, y: Float, radius: Int, fill: Int?, rim: Int) {
-        val left = x.roundToInt() - radius
-        val top = y.roundToInt() - radius
-        val size = radius * 2 + 1
-        if (fill != null) g.drawOval(left, top, size, size, fill)
-        g.drawOvalOutline(left, top, size, size, rim)
-    }
-
-    /**
-     * The interlude's black bars across the top and bottom of the frame, [letterbox] of the way in,
-     * eased, in whole frame pixels.
-     */
-    private fun drawLetterbox() {
-        val t = letterbox.coerceIn(0f, 1f)
-        val height = (LETTERBOX_HEIGHT * t * t * (3f - 2f * t)).roundToInt()
-        if (height <= 0) return
-        g.drawRect(0, 0, game.frameBufferWidth, height, EngineColors.BLACK)
-        g.drawRect(
-            0,
-            game.frameBufferHeight - height,
-            game.frameBufferWidth,
-            height,
-            EngineColors.BLACK
-        )
-    }
-
-    /**
-     * The text HUD. Health is not in it, since it rides under the bat, where the player looks; nor
-     * the highscore, a record for between runs that the end screens and stage select show.
-     *
-     * Every line is outlined, since cyan all but vanishes against the desert's bleached noon sky.
-     */
-    private fun drawStats() {
-        // Always shown, even at x1, so the player learns the multiplier exists. Drawn first, since
-        // its fire reaches up behind the lines above, and lowest in the column, so its growing
-        // count runs into nothing.
-        comboMeter.draw(g, 5, COMBO_BASELINE, text)
-        g.apply {
-            drawOutlinedString(
-                text.format(Res.string.score, scoring.score),
-                5,
-                20,
-                15,
-                EngineColors.CYAN
-            )
-            // How far into the stage the player is, and so how close the boss is.
-            drawOutlinedString(waveLabel(), 5, 40, 15, EngineColors.CYAN)
-            // The bat's level, top right where the experience bar fills toward, 5 px in like the
-            // left column and right-aligned by its measured width.
-            val level = text.format(Res.string.hud_level, progress.level)
-            drawOutlinedString(
-                level,
-                game.frameBufferWidth - 5 - measureString(level, 15),
-                20,
-                15,
-                EngineColors.YELLOW,
-            )
-        }
-    }
-
-    /**
-     * The wave readout: which minute the player is in, or that the boss is here. Numbered from one
-     * for the player, where the code indexes waves from zero.
-     */
-    private fun waveLabel(): String = when {
-        // Between endless rounds, the wave that is coming.
-        roundBreak > 0f -> text.format(
-            Res.string.hud_wave_endless,
-            progression.wavesBefore + progression.bossWave + 1
-        )
-
-        enmGen.bossSpawned -> text[Res.string.hud_boss]
-        // The endless stage has no last wave to count toward.
-        currentStage.endless -> text.format(
-            Res.string.hud_wave_endless,
-            enmGen.currentWave.index + 1
-        )
-
-        else -> text.format(Res.string.hud_wave, enmGen.currentWave.index + 1, progression.bossWave)
-    }
-
-    /**
-     * The stage's name across the middle of the frame for the run's opening seconds, outlined like
-     * the banners because yellow does not read on the desert's pale noon sky.
-     */
-    private fun drawStageName() {
-        val name = text[currentStage.name]
-        g.drawOutlinedString(
-            name,
-            centeredX(name, 30),
-            game.frameBufferHeight / 2,
-            30,
-            EngineColors.YELLOW
-        )
-    }
-
-    /**
-     * Starts or resumes the stage's music, if music is enabled, opening it the first time.
-     *
-     * @param bossArriving the boss is arriving with it, and its entrance plays from the first note.
-     */
-    private fun startStageMusic(bossArriving: Boolean = false) {
-        if (!env.audioSettings.musicEnabled) return
-        val playing = music
-        if (playing == null) {
-            openStageMusic(bossArriving)?.play()
-        } else {
-            if (bossArriving) director?.onBossArrived()
-            playing.play()
-        }
-    }
-
-    /**
-     * Stops the stage's music when the settings have music off. [startStageMusic] asks first, but a
-     * host's store can answer a frame or two into the run, as Android's does when the system brings
-     * a run back in a new process, and until it has the settings say music is on.
-     */
-    private fun silenceMusicIfOff() {
-        if (music == null || env.audioSettings.musicEnabled) return
-        music?.dispose()
-        music = null
-        director = null
-    }
-
-    /**
-     * What the run is playing now: the stage's own piece, or once the boss is here, the boss fight's,
-     * for a stage that has one.
-     */
-    private val score: StageMusic
-        get() = course?.let { playlistPiece(it.rounds - 1) }
-            ?: currentStage.music.boss?.takeIf { enmGen.bossSpawned }
-            ?: currentStage.music
-
-    /**
-     * The piece an endless round is flown to: the stage's own theme on the first and every third
-     * after, the remixes taking turns between, in the run's shuffled order. A round's boss is fought
-     * to its round's piece.
-     */
-    private fun playlistPiece(round: Int): StageMusic {
-        if (round % THEME_EVERY == 0 || remixOrder.isEmpty()) return currentStage.music
-        return remixOrder[(round - round / THEME_EVERY - 1) % remixOrder.size]
-    }
-
-    /** Opens [score]'s stems and a director for them, or returns null without audio. */
-    private fun openStageMusic(bossArriving: Boolean = false): LayeredMusic? {
-        val audio = game.audio ?: return null
-        val score = score
-        return audio.newLayeredMusic(score.stems, score.grid).also {
-            music = it
-            director = MusicDirector(
-                it,
-                score.grid,
-                progression.bossWave,
-                progression.difficulty,
-                currentStage.endless,
-                bossArriving,
-            )
-        }
-    }
-
-    /**
-     * The boss arrives: the drums' weight breaks off for a bar while the rest drives on, and
-     * everything slams in on the downbeat. For a stage whose boss has a piece of its own, the
-     * stage's music stops dead and the boss's opens in that break.
-     */
-    private fun onBossMusic() {
-        if (currentStage.music.boss != null && music != null) {
-            music?.dispose()
-            music = null
-            director = null
-            startStageMusic(bossArriving = true)
-        } else {
-            director?.onBossArrived()
-        }
-    }
 
     /**
      * The host going away pauses the run outright, not just its music, so the player is not hit
@@ -3604,37 +2873,15 @@ class GameScreen(
         earnedThisFrame.clear()
         // The next stage's screen opens its own music, so this one's and the fanfare must go, or
         // they would play on over it.
-        music?.dispose()
-        music = null
-        director = null
-        fanfare?.dispose()
-        fanfare = null
+        music.dispose()
     }
 
     private companion object {
-        /** A power-up card's panel: dark enough to read white text on, over a dimmed run. */
-        const val CARD_FILL = 0xE6101820.toInt()
-
-        /** How far the stick has to lean to move the level up's cursor. */
-        const val OFFER_CURSOR_LEAN = 0.5f
-
-        /** How far outside its card the level up's cursor is drawn. */
-        const val OFFER_CURSOR_GAP = 3
-
-        /** The unfilled part of the experience bar. */
-        const val XP_BAR_EMPTY = 0x80000000.toInt()
-
         /**
          * The combo readout's baseline, under the score and the wave, with extra room above, since
          * its count swells upward as the streak climbs.
          */
         const val COMBO_BASELINE = 74
-
-        /** Degrees in a radian. */
-        const val DEGREES_PER_RADIAN = 57.29578f
-
-        /** How often the endless stage's own theme comes round: every this many rounds. */
-        const val THEME_EVERY = 3
 
         /** Straight down, as enemy fire's headings are measured: off straight ahead, down positive. */
         const val DOWNWARD_DEGREES = 90f

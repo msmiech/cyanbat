@@ -15,7 +15,7 @@ import at.smiech.engine.ecs.CrossfadeComponent
 import at.smiech.engine.ecs.GameSystem
 import at.smiech.engine.ecs.SpriteComponent
 import at.smiech.engine.ecs.World
-import kotlin.math.PI
+import at.smiech.engine.math.TWO_PI
 import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -490,6 +490,5 @@ class EndlessScenerySystem(
         const val GLITTER_TOP = 264
         const val GLITTER_BOTTOM = 300
 
-        const val TWO_PI = (2.0 * PI).toFloat()
     }
 }

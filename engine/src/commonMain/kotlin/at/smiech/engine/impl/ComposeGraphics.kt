@@ -41,6 +41,7 @@ import at.smiech.engine.Raster
 import at.smiech.engine.TextShape
 import at.smiech.engine.impl.ComposeGraphics.Companion.LIGHT_CELL
 import at.smiech.engine.impl.ComposeGraphics.Companion.MAX_TINTS
+import at.smiech.engine.math.RADIANS_PER_DEGREE
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.cos
@@ -115,19 +116,26 @@ class ComposeGraphics(
     private var grid = 1
 
     /**
-     * Lays text out at density 1, which makes a font size in sp a size in frame pixels. The cache
-     * is larger than the default eight because the HUD alone lays out more strings than that per
-     * frame, each measured where it is placed and again where it is drawn. Each layout is given
-     * [localeList] as it stands, so a change of language needs no new measurer.
+     * Lays text out at density 1, which makes a font size in sp a size in frame pixels. It keeps
+     * nothing itself: [layouts] does. Each layout is given [localeList] as it stands, so a change
+     * of language needs no new measurer.
      */
     private val textMeasurer = TextMeasurer(
         fontFamilyResolver,
         localeList,
         FRAME_DENSITY,
         LayoutDirection.Ltr,
-        TEXT_CACHE_SIZE,
+        cacheSize = 0,
     )
     private val styles = HashMap<Int, TextStyle>()
+
+    /**
+     * The strings laid out so far, by their size, in [layoutLocales]; see [layout]. The HUD alone
+     * lays out a dozen a frame, each measured where it is placed and again where it is drawn, and
+     * the measurer's own cache builds a whole description of the text to look one up by.
+     */
+    private val layouts = HashMap<Int, HashMap<String, TextLayoutResult>>()
+    private var layoutLocales = localeList
 
     /** Every string's shape asked for so far, by its size; see [textShape]. */
     private val textShapes = HashMap<Int, HashMap<String, TextShape>>()
@@ -1075,8 +1083,21 @@ class ComposeGraphics(
         if (color ushr 24 != 0) scope.drawText(layout, Color(color), topLeft, drawStyle = Fill)
     }
 
-    private fun layout(text: String, fontSize: Int): TextLayoutResult =
-        textMeasurer.measure(
+    /**
+     * [text] laid out at [fontSize], kept for the next time it is asked for: until the language
+     * changes, or a face it was laid out in turns out to have been standing in for one still
+     * loading. A size's strings are let go together once there are [MAX_LAYOUTS] of them, since a
+     * score is a new string with every kill.
+     */
+    private fun layout(text: String, fontSize: Int): TextLayoutResult {
+        if (layoutLocales != localeList) {
+            layouts.clear()
+            layoutLocales = localeList
+        }
+        val kept = layouts.getOrPut(fontSize) { HashMap() }
+        kept[text]?.let { if (!it.multiParagraph.intrinsics.hasStaleResolvedFonts) return it }
+        if (kept.size >= MAX_LAYOUTS) kept.clear()
+        return textMeasurer.measure(
             text,
             styles.getOrPut(fontSize) {
                 TextStyle(
@@ -1084,8 +1105,9 @@ class ComposeGraphics(
                     fontFamily = FontFamily.SansSerif
                 )
             },
-            defaultLocaleList = localeList,
-        )
+            defaultLocaleList = layoutLocales,
+        ).also { kept[text] = it }
+    }
 
     /**
      * The light laid over the frame: everything multiplied by it, then [glow] of it added on top.
@@ -1545,20 +1567,21 @@ class ComposeGraphics(
      * nearest-neighbor on the CPU. The picture covers the turned sprite's bounding box in whole
      * grid pixels and is drawn back at that box's position.
      *
-     * A sprite's flash is drawn right after the sprite with the same turn, and reuses the sprite's
-     * picture rather than turning it again.
+     * The picture is worked out from the box alone, not from where on the frame it is, so a sprite
+     * that has only moved finds the picture it left in its slot the frame before (see [slot]) and
+     * draws it again as it is. Turning one costs a blit on the CPU and, on a phone, sending the
+     * picture to the GPU, and in a boss's fight half of them have only moved. A sprite's flash,
+     * drawn right after the sprite with the same turn, takes the sprite's picture likewise.
      */
     private fun turn(
         pixmap: Pixmap, x: Int, y: Int, srcX: Int, srcY: Int, srcWidth: Int, srcHeight: Int,
         dstWidth: Int, dstHeight: Int, degrees: Float,
     ): Turn? {
         if (srcWidth <= 1 || srcHeight <= 1 || dstWidth <= 1 || dstHeight <= 1) return null
-        if (turnsUsed > 0) {
-            val last = turns[turnsUsed - 1]
-            if (last.holds(
+        for (index in turnsUsed - 1..turnsUsed) {
+            val kept = turns.getOrNull(index) ?: continue
+            if (kept.holds(
                     pixmap,
-                    x,
-                    y,
                     srcX,
                     srcY,
                     srcWidth,
@@ -1568,17 +1591,19 @@ class ComposeGraphics(
                     degrees,
                     grid
                 )
-            ) return last
+            ) {
+                turnsUsed = index + 1
+                return kept.at(x * grid, y * grid)
+            }
         }
 
-        // The box the blit fills, its `- 1` included, and its pivot, all in grid pixels.
+        // The box the blit fills, its `- 1` included, and its pivot, in grid pixels from its
+        // corner.
         val scale = grid
-        val boxLeft = x * scale
-        val boxTop = y * scale
         val boxWidth = (dstWidth - 1) * scale
         val boxHeight = (dstHeight - 1) * scale
-        val pivotX = (x + dstWidth / 2f) * scale
-        val pivotY = (y + dstHeight / 2f) * scale
+        val pivotX = dstWidth / 2f * scale
+        val pivotY = dstHeight / 2f * scale
 
         // Its corners turned about the pivot as Canvas.rotate turns them:
         // clockwise, y pointing down.
@@ -1590,8 +1615,8 @@ class ComposeGraphics(
         var maxX = -Float.MAX_VALUE
         var maxY = -Float.MAX_VALUE
         for (corner in 0 until 4) {
-            val dx = (if (corner and 1 == 0) boxLeft else boxLeft + boxWidth) - pivotX
-            val dy = (if (corner and 2 == 0) boxTop else boxTop + boxHeight) - pivotY
+            val dx = (if (corner and 1 == 0) 0 else boxWidth) - pivotX
+            val dy = (if (corner and 2 == 0) 0 else boxHeight) - pivotY
             val turnedX = pivotX + dx * cos - dy * sin
             val turnedY = pivotY + dx * sin + dy * cos
             minX = minOf(minX, turnedX)
@@ -1618,15 +1643,13 @@ class ComposeGraphics(
             imageOf(pixmap),
             IntOffset(srcX, srcY),
             IntSize(srcWidth - 1, srcHeight - 1),
-            IntOffset(boxLeft, boxTop),
+            IntOffset.Zero,
             IntSize(boxWidth, boxHeight),
             imagePaint,
         )
         canvas.restore()
         turn.hold(
             pixmap,
-            x,
-            y,
             srcX,
             srcY,
             srcWidth,
@@ -1636,17 +1659,17 @@ class ComposeGraphics(
             degrees,
             scale
         )
-        turn.left = left
-        turn.top = top
+        turn.offsetX = left
+        turn.offsetY = top
         turn.width = width
         turn.height = height
-        return turn
+        return turn.at(x * scale, y * scale)
     }
 
     /**
-     * The next of this frame's turn pictures, at least [width] by [height]. Each frame reuses the
-     * previous frame's pictures in order, so a sprite turning every frame does not allocate;
-     * pictures only grow, rounded up, so a slightly wider turn next frame still fits.
+     * The next of this frame's turn pictures, at least [width] by [height], to be drawn over. Each
+     * frame takes the previous frame's pictures in order, so a sprite turning every frame does not
+     * allocate; pictures only grow, rounded up, so a slightly wider turn next frame still fits.
      */
     private fun slot(width: Int, height: Int): Turn {
         val existing = turns.getOrNull(turnsUsed)
@@ -1697,34 +1720,48 @@ class ComposeGraphics(
     }
 
     /**
-     * A picture a sprite is turned into, where its box lands in grid pixels, and which sprite,
-     * angle and grid it holds this frame.
+     * A picture a sprite is turned into, which sprite, angle and grid it holds, and where it is
+     * drawn this time.
      */
     private class Turn(val image: ImageBitmap, val canvas: Canvas) {
-        var left = 0
-        var top = 0
+        /** Where the picture's corner lies from the corner of the sprite's box, in grid pixels. */
+        var offsetX = 0
+        var offsetY = 0
         var width = 0
         var height = 0
+
+        /** Where the picture goes on the frame, in grid pixels; see [at]. */
+        var left = 0
+            private set
+        var top = 0
+            private set
         private var pixmap: Pixmap? = null
-        private val box = IntArray(9)
+        private val box = IntArray(7)
         private var degrees = 0f
 
+        /** The picture for a sprite whose box has its corner at ([x], [y]), in grid pixels. */
+        fun at(x: Int, y: Int): Turn {
+            left = x + offsetX
+            top = y + offsetY
+            return this
+        }
+
         fun hold(
-            pixmap: Pixmap, x: Int, y: Int, srcX: Int, srcY: Int, srcWidth: Int, srcHeight: Int,
+            pixmap: Pixmap, srcX: Int, srcY: Int, srcWidth: Int, srcHeight: Int,
             dstWidth: Int, dstHeight: Int, degrees: Float, grid: Int,
         ) {
             this.pixmap = pixmap
             this.degrees = degrees
-            box[0] = x; box[1] = y; box[2] = srcX; box[3] = srcY; box[4] = srcWidth
-            box[5] = srcHeight; box[6] = dstWidth; box[7] = dstHeight; box[8] = grid
+            box[0] = srcX; box[1] = srcY; box[2] = srcWidth; box[3] = srcHeight
+            box[4] = dstWidth; box[5] = dstHeight; box[6] = grid
         }
 
         fun holds(
-            pixmap: Pixmap, x: Int, y: Int, srcX: Int, srcY: Int, srcWidth: Int, srcHeight: Int,
+            pixmap: Pixmap, srcX: Int, srcY: Int, srcWidth: Int, srcHeight: Int,
             dstWidth: Int, dstHeight: Int, degrees: Float, grid: Int,
         ): Boolean = this.pixmap === pixmap && this.degrees == degrees &&
-                box[0] == x && box[1] == y && box[2] == srcX && box[3] == srcY && box[4] == srcWidth &&
-                box[5] == srcHeight && box[6] == dstWidth && box[7] == dstHeight && box[8] == grid
+                box[0] == srcX && box[1] == srcY && box[2] == srcWidth && box[3] == srcHeight &&
+                box[4] == dstWidth && box[5] == dstHeight && box[6] == grid
     }
 
     companion object {
@@ -1770,8 +1807,9 @@ class ComposeGraphics(
         private const val MAX_TINTS = 32
 
         private const val OPAQUE = 0xFF000000.toInt()
-        private const val RADIANS_PER_DEGREE = 0.017453292f
-        private const val TEXT_CACHE_SIZE = 64
+
+        /** How many strings of one size are kept laid out; see [layout]. */
+        private const val MAX_LAYOUTS = 64
 
         /** The alpha from which a pixel of a glyph counts as inked. */
         private const val HALF_COVERED = 0x80

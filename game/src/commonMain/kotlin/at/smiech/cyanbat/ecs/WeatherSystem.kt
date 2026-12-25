@@ -16,6 +16,7 @@ import at.smiech.engine.ecs.GameSystem
 import at.smiech.engine.ecs.SpriteComponent
 import at.smiech.engine.ecs.TransformComponent
 import at.smiech.engine.ecs.World
+import at.smiech.engine.math.RADIANS_PER_DEGREE
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -620,8 +621,8 @@ class WeatherSystem(
         val turn = sprite.rotationDegrees
         val centerX = l + sprite.srcWidth * scale / 2f
         val centerY = t + sprite.srcHeight * scale / 2f
-        val cos = if (turn != 0f) cos(turn * RADIANS) else 1f
-        val sin = if (turn != 0f) sin(turn * RADIANS) else 0f
+        val cos = if (turn != 0f) cos(turn * RADIANS_PER_DEGREE) else 1f
+        val sin = if (turn != 0f) sin(turn * RADIANS_PER_DEGREE) else 0f
         for (m in 0 until worn.count) {
             val column = worn.column[m]
             if (column !in 0 until sprite.srcWidth) continue
@@ -750,7 +751,6 @@ class WeatherSystem(
         /** Packs a frame's corner into a key: no sheet is this many pixels tall. */
         private const val FRAME_KEY = 65536
 
-        private const val RADIANS = 0.017453292f
         private const val ALPHA = 0xFF000000.toInt()
         private const val NO_SHADE = 0
 

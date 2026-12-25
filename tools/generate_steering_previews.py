@@ -14,7 +14,7 @@ the bat flying off that way on the far side of the screen from it - which is the
 stick, that the thumb is not over the bat.
 
 Composed from the game's own art, as the stage select's previews are: the jungle's strip, a frame of
-`assets/cyanBat.png`, the bat's bolt. The stick is drawn as `GameScreen.drawStick` draws it held,
+`assets/cyanBat.png`, the bat's bolt. The stick is drawn as the game's `drawStick` draws it held,
 at the default sensitivity's size and in its colors, so keep the numbers here in step with
 `StickSensitivity.DEFAULT` and `STICK_*` in `CyanBatConstants`. The hands are drawn here: a pale, cool glove of a hand, as a game's tutorial
 draws one, ringed in the outline everything else wears.

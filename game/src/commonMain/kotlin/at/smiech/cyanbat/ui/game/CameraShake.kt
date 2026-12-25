@@ -3,7 +3,7 @@ package at.smiech.cyanbat.ui.game
 import at.smiech.cyanbat.util.SHAKE_PIXELS
 import at.smiech.cyanbat.util.SHAKE_SETTLE_PER_SECOND
 import at.smiech.cyanbat.util.SHAKE_SWINGS_PER_SECOND
-import kotlin.math.PI
+import at.smiech.engine.math.TWO_PI
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
@@ -42,8 +42,4 @@ class CameraShake {
 
     private fun offset(swings: Float, phase: Float): Int =
         (SHAKE_PIXELS * strength * strength * sin(TWO_PI * swings * clock + phase)).roundToInt()
-
-    private companion object {
-        const val TWO_PI = (2.0 * PI).toFloat()
-    }
 }

@@ -47,7 +47,10 @@ strikes, and along its head's path while it swims; it changes between the two on
 Every part carries a `BossPartComponent`: a shot that hits a part lands on the head, which carries
 the health (a plate passes on only its `share` of it). A shot lands on the boss once and spends one
 pierce on it, however many parts it meets (`GameScreen.hasAlreadyStruck`); one that meets the head
-lands there, whole. Nothing but the bat's weapons wears down any boss, these or the others: the bat
+lands there, whole. What the brains share is in `BossBody.kt`: `BodyTrail`, the head's path and the
+walk back along it that a body is laid by; `placeAlong`, which puts a part down turned to lie toward
+the one ahead; and `VolleyQueue`, which fires what a brain asks for through its boss's gun.
+Nothing but the bat's weapons wears down any boss, these or the others: the bat
 flying into one lands nothing. The brain holds the plates' ids for the whole fight, which is safe
 only because nothing else moves, culls or kills them; `GameScreen` removes them when the boss dies.
 Its health bar is pinned to the screen (`HealthBarComponent.pinnedTo`), because the head spends half

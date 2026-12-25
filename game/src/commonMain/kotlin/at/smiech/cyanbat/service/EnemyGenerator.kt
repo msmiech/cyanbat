@@ -36,7 +36,7 @@ import at.smiech.engine.Pixmap
 import at.smiech.engine.ecs.EnemyMovementType
 import at.smiech.engine.ecs.EntityId
 import at.smiech.engine.math.Rect
-import kotlin.math.PI
+import at.smiech.engine.math.TWO_PI
 import kotlin.math.roundToInt
 import kotlin.random.Random
 
@@ -678,8 +678,6 @@ class EnemyGenerator(
          * the player must come to it, far enough back that the bat has room to dodge.
          */
         const val BOSS_HOLD_X_FRACTION = 0.62f
-
-        const val TWO_PI = (2.0 * PI).toFloat()
 
         /** Above and below the leader, for the two wings of a V. */
         val SIDES = floatArrayOf(-1f, 1f)

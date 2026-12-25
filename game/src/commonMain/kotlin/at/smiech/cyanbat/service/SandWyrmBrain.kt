@@ -24,17 +24,12 @@ import at.smiech.engine.ecs.EnemyBehaviorComponent
 import at.smiech.engine.ecs.EnemyMovementType
 import at.smiech.engine.ecs.EntityId
 import at.smiech.engine.ecs.HealthComponent
-import at.smiech.engine.ecs.PlayerControlComponent
 import at.smiech.engine.ecs.SpriteComponent
 import at.smiech.engine.ecs.TransformComponent
 import at.smiech.engine.ecs.VelocityComponent
-import at.smiech.engine.ecs.WeaponComponent
 import at.smiech.engine.ecs.World
 import at.smiech.engine.math.Rect
 import at.smiech.engine.math.Vector2
-import kotlin.math.abs
-import kotlin.math.atan2
-import kotlin.math.hypot
 
 /**
  * The Sand Wyrm's fight: breaches out of the dunes aimed at the player, diving back under between
@@ -113,15 +108,11 @@ class SandWyrmBrain(
     private var volleysLeft = 0
     private var untilVolley = 0f
 
-    // The path the head has flown, as a ring buffer of points at least a pixel apart, as long as
-    // the body needs: the parts are laid back along it by distance.
-    private val pathX = FloatArray(PATH_POINTS)
-    private val pathY = FloatArray(PATH_POINTS)
-    private var newest = -1
-    private var points = 0
+    /** The path the head has flown, which the body is laid back along. */
+    private val trail = BodyTrail(PATH_POINTS, BodyTrail.PastEnd.DOWN)
 
     init {
-        rectOf(headId)?.let { bury(it.centerX) }
+        world.rectOf(headId)?.let { bury(it.centerX) }
         layBody()
     }
 
@@ -132,7 +123,7 @@ class SandWyrmBrain(
         val due = phaseFor(health.fraction)
         while (phase < due) enter(phase + 1)
 
-        rectOf(headId)?.let { record(it.centerX, it.centerY) }
+        world.rectOf(headId)?.let { trail.record(it.centerX, it.centerY) }
         layBody()
 
         if (burrowed) waitUnder(deltaTime) else fly(deltaTime)
@@ -168,7 +159,7 @@ class SandWyrmBrain(
         burrowed = false
         sawRising = false
         spat = false
-        val top = rectOf(headId)?.top ?: return
+        val top = world.rectOf(headId)?.top ?: return
         if (breach == Breach.SKIM) return startSkim()
         // A leap whose station is already behind it, so next tick the movement throws it at the
         // player's height and leaves it to gravity.
@@ -213,7 +204,7 @@ class SandWyrmBrain(
      * from the middle of the frame, until all of it is past the left edge.
      */
     private fun skim(deltaTime: Float) {
-        val head = rectOf(headId) ?: return
+        val head = world.rectOf(headId) ?: return
         untilPlume -= deltaTime
         if (untilPlume <= 0f && head.left > 0f) {
             untilPlume += PLUME_GAP_SECONDS
@@ -223,7 +214,7 @@ class SandWyrmBrain(
             spat = true
             // Its gun's second volley, the fan: a ring from down there would be half in the sand.
             world.getComponent(headId, GunComponent::class)?.next = 1
-            pullTrigger()
+            world.pullTrigger(headId)
         }
         if (isPast(headId) && parts.all { isPast(it) }) goUnder()
     }
@@ -251,7 +242,7 @@ class SandWyrmBrain(
             if (untilVolley <= 0f) {
                 untilVolley += VOLLEY_GAP_SECONDS
                 volleysLeft--
-                pullTrigger()
+                world.pullTrigger(headId)
             }
         }
 
@@ -272,22 +263,13 @@ class SandWyrmBrain(
                 else -> SAND_WYRM_BURROW_SECONDS
             }
         }
-        rectOf(headId)?.let { rest(it.top) }
+        world.rectOf(headId)?.let { rest(it.top) }
     }
 
     /** How long the sand boils before its next way up. */
     private fun tellSeconds(): Float =
         if (breachFor(phase, breachesThisPhase) == Breach.ERUPTION) SAND_WYRM_ERUPTION_TELL_SECONDS
         else SAND_WYRM_TELL_SECONDS
-
-    /**
-     * Fires the head's gun on the next tick through its ordinary weapon, whose cadence is set too
-     * long to come round on its own; see [TRIGGERED_INTERVAL].
-     */
-    private fun pullTrigger() {
-        world.getComponent(headId, WeaponComponent::class)
-            ?.let { it.timeSinceLastShot = it.interval }
-    }
 
     /** Plays the entrance of phase [next]: its gun. */
     private fun enter(next: Int) {
@@ -315,21 +297,12 @@ class SandWyrmBrain(
      */
     private fun chooseBreach(): Float {
         if (breach == Breach.SKIM) return frameWidth - BREACH_EDGE_MARGIN
-        val bat = batCenterX() ?: (frameWidth / 3f)
+        val bat = world.livingBat()?.centerX ?: (frameWidth / 3f)
         val reach = breachSpeed() * LEAP_FORWARD * TICKS_TO_APEX
         val warning = if (breaches == 0) WARNING_LEAD else 0f
         // An eruption goes for a bat hugging the left edge too; an arc from there would not show.
         val least = if (breach == Breach.ERUPTION) ERUPTION_MIN_X else BREACH_MIN_X
         return (bat + reach + warning).coerceIn(least, frameWidth - BREACH_EDGE_MARGIN)
-    }
-
-    /** The living bat's center x, or null. */
-    private fun batCenterX(): Float? {
-        for (id in world.query(PlayerControlComponent::class, TransformComponent::class)) {
-            if (world.getComponent(id, HealthComponent::class)?.alive == false) continue
-            return world.getComponent(id, TransformComponent::class)?.rect?.centerX
-        }
-        return null
     }
 
     /**
@@ -344,14 +317,8 @@ class SandWyrmBrain(
         world.getComponent(headId, VelocityComponent::class)?.velocity = Vector2.Zero
         rest(top)
 
-        points = 0
-        newest = -1
-        val bodyLength = SAND_WYRM_SPACING * (parts.size + 1)
-        var depth = bodyLength
-        while (depth >= 0f) {
-            record(x, top + HALF + depth, force = true)
-            depth -= BURIED_STEP
-        }
+        // Hanging straight down in the sand below the head.
+        trail.restart(x, top + HALF, SAND_WYRM_SPACING * (parts.size + 1), backX = 0f, backY = 1f)
     }
 
     /** Holds the head where it is: a leap whose station is out of reach cruises, at no speed. */
@@ -366,15 +333,6 @@ class SandWyrmBrain(
         )
     }
 
-    /** Adds a point to the head's path, unless it is within a pixel of the last one. */
-    private fun record(x: Float, y: Float, force: Boolean = false) {
-        if (!force && points > 0 && hypot(x - pathX[newest], y - pathY[newest]) < 1f) return
-        newest = (newest + 1) % PATH_POINTS
-        pathX[newest] = x
-        pathY[newest] = y
-        if (points < PATH_POINTS) points++
-    }
-
     /**
      * Lays each part along the head's path, [SAND_WYRM_SPACING] behind the one in
      * front, turned to lie along the path.
@@ -385,83 +343,22 @@ class SandWyrmBrain(
      * Each part is drawn from the head's wound row, since the plates have no health of their own.
      */
     private fun layBody() {
-        val head = rectOf(headId) ?: return
+        val head = world.rectOf(headId) ?: return
         val woundRow = world.getComponent(headId, SpriteComponent::class)?.srcY ?: 0
-        var x = head.centerX
-        var y = head.centerY
-        var aheadX = x
-        var aheadY = y
-        var cursor = newest
-        var remaining = points
+        trail.startWalk(head.centerX, head.centerY)
         for (part in parts) {
-            // Walk SAND_WYRM_SPACING further back along the path.
-            var left = SAND_WYRM_SPACING
-            while (left > 0f) {
-                if (remaining == 0) {
-                    // Past the end of the path, the body still hangs straight down in the sand.
-                    y += left
-                    break
-                }
-                val toX = pathX[cursor]
-                val toY = pathY[cursor]
-                val step = hypot(toX - x, toY - y)
-                if (step >= left) {
-                    x += (toX - x) * left / step
-                    y += (toY - y) * left / step
-                    break
-                }
-                left -= step
-                x = toX
-                y = toY
-                cursor = (cursor - 1 + PATH_POINTS) % PATH_POINTS
-                remaining--
-            }
-            place(part, x, y, aheadX, aheadY)
+            trail.walkOn(SAND_WYRM_SPACING)
+            world.placeAlong(part, trail.x, trail.y, trail.aheadX, trail.aheadY, FRAME)
             world.getComponent(part, SpriteComponent::class)?.srcY = woundRow
-            aheadX = x
-            aheadY = y
         }
-    }
-
-    /** Centers part [id] on [x], [y], turned toward the part ahead at [aheadX], [aheadY]. */
-    private fun place(id: EntityId, x: Float, y: Float, aheadX: Float, aheadY: Float) {
-        val transform = world.getComponent(id, TransformComponent::class) ?: return
-        val old = transform.rect
-        val rect = Rect.fromLTWH(x - HALF, y - HALF, FRAME, FRAME)
-        transform.rect = rect
-        // Its movement this tick, so anything reading velocities (a forecast) sees where it goes. A
-        // jump under the sand is not movement and is left out.
-        val dx = rect.left - old.left
-        val dy = rect.top - old.top
-        world.getComponent(id, VelocityComponent::class)?.velocity =
-            if (abs(dx) + abs(dy) > FRAME) Vector2.Zero else Vector2(dx, dy)
-
-        // Along the path toward the part in front, less the half turn the artwork already faces.
-        if (aheadX != x || aheadY != y) {
-            val heading = atan2(aheadY - y, aheadX - x) * DEGREES_PER_RADIAN
-            world.getComponent(id, SpriteComponent::class)?.rotationDegrees =
-                normalized(heading - 180f)
-        }
-    }
-
-    /** [degrees] into -180..180. */
-    private fun normalized(degrees: Float): Float {
-        var turned = degrees % 360f
-        if (turned > 180f) turned -= 360f
-        if (turned <= -180f) turned += 360f
-        return turned
     }
 
     /** Whether part [id] is wholly under the sand. */
     private fun isUnder(id: EntityId): Boolean =
-        (rectOf(id)?.top ?: Float.MAX_VALUE) > frameHeight + UNDER_MARGIN
+        (world.rectOf(id)?.top ?: Float.MAX_VALUE) > frameHeight + UNDER_MARGIN
 
     /** Whether part [id] is wholly past the left edge, where a skim ends. */
-    private fun isPast(id: EntityId): Boolean = (rectOf(id)?.right ?: -Float.MAX_VALUE) < 0f
-
-    /** Part [id]'s box, or null once it is gone. */
-    private fun rectOf(id: EntityId): Rect? =
-        world.getComponent(id, TransformComponent::class)?.rect
+    private fun isPast(id: EntityId): Boolean = (world.rectOf(id)?.right ?: -Float.MAX_VALUE) < 0f
 
     /** The ways it comes up out of the sand, which the phases tell apart; see [breachFor]. */
     enum class Breach {
@@ -488,9 +385,6 @@ class SandWyrmBrain(
         /** How far below the bottom edge the head waits, so none of it shows. */
         private const val BURIED_DEPTH = 20f
 
-        /** The spacing of the path points laid straight down under a buried head. */
-        private const val BURIED_STEP = 4f
-
         /** How far below the bottom edge a part counts as under. */
         private const val UNDER_MARGIN = 2f
 
@@ -508,9 +402,6 @@ class SandWyrmBrain(
         /** How much of its head a skim shows above the bottom edge, and where in it, it spits. */
         private const val SKIM_SHOWING = 40f
         private const val SKIM_SPIT_AT = 0.62f
-
-        /** Seconds between the volleys spat at the top of one arc. */
-        private const val VOLLEY_GAP_SECONDS = 0.22f
 
         /**
          * The leap's forward push and roughly how many ticks a breach takes to reach its top, which
@@ -530,11 +421,6 @@ class SandWyrmBrain(
 
         /** Enough path for the body at its most strung out, with points at least a pixel apart. */
         private const val PATH_POINTS = 512
-
-        private const val DEGREES_PER_RADIAN = 57.29578f
-
-        /** Longer than any fight: the brain fires the gun, never its cadence. */
-        const val TRIGGERED_INTERVAL = 1_000_000f
 
         /** What it hunts with: a fan of three from the top of each arc. */
         val HUNTING_GUN = EnemyGun(

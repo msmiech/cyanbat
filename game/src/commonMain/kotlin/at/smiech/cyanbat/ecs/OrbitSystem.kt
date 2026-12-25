@@ -17,6 +17,7 @@ import at.smiech.engine.ecs.GameSystem
 import at.smiech.engine.ecs.TransformComponent
 import at.smiech.engine.ecs.World
 import at.smiech.engine.math.Rect
+import at.smiech.engine.math.TWO_PI
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.ceil
@@ -256,7 +257,6 @@ class OrbitSystem(
         /** How finely the box round a tail is found; what falls between is inside its margin. */
         private const val BOX_STEPS = 12
         private const val PI_F = 3.1415927f
-        private const val TWO_PI = 6.2831855f
 
         /** Where orb [index] of [count] belongs on the ring: an even share of it, in radians. */
         fun shareOf(index: Int, count: Int): Float = TWO_PI * index / count

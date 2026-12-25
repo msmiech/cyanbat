@@ -28,11 +28,6 @@ import at.smiech.cyanbat.util.CRITICAL_TEXT_DURATION_SECONDS
 import at.smiech.cyanbat.util.CRITICAL_TEXT_FONT_SIZE
 import at.smiech.cyanbat.util.CRITICAL_WEIGHT
 import at.smiech.cyanbat.util.DAMAGE_PER_HIT
-import at.smiech.cyanbat.util.EMBER_FRAME
-import at.smiech.cyanbat.util.EMBER_FRAME_COUNT
-import at.smiech.cyanbat.util.EMBER_FRAME_SECONDS
-import at.smiech.cyanbat.util.EMBER_LIGHT_COLOR
-import at.smiech.cyanbat.util.EMBER_LIGHT_RADIUS
 import at.smiech.cyanbat.util.DAMAGE_TEXT_DURATION_SECONDS
 import at.smiech.cyanbat.util.DAMAGE_TEXT_FONT_SIZE
 import at.smiech.cyanbat.util.DAMAGE_TEXT_RISE_PER_TICK
@@ -40,6 +35,11 @@ import at.smiech.cyanbat.util.DESTRUCTIBLE_HIT_POINTS
 import at.smiech.cyanbat.util.ELITE_AURA_INTENSITY
 import at.smiech.cyanbat.util.ELITE_AURA_TIER
 import at.smiech.cyanbat.util.ELITE_LIGHT_RADIUS
+import at.smiech.cyanbat.util.EMBER_FRAME
+import at.smiech.cyanbat.util.EMBER_FRAME_COUNT
+import at.smiech.cyanbat.util.EMBER_FRAME_SECONDS
+import at.smiech.cyanbat.util.EMBER_LIGHT_COLOR
+import at.smiech.cyanbat.util.EMBER_LIGHT_RADIUS
 import at.smiech.cyanbat.util.ENEMY_IMPACT_LIGHT_RADIUS
 import at.smiech.cyanbat.util.ENEMY_SHOT_LIGHT_RADIUS
 import at.smiech.cyanbat.util.ENEMY_SHOT_VARIANT_OFFSET
@@ -157,6 +157,7 @@ import at.smiech.engine.ecs.WeaponComponent
 import at.smiech.engine.ecs.World
 import at.smiech.engine.ecs.WoundComponent
 import at.smiech.engine.ecs.ZIndexComponent
+import at.smiech.engine.math.RADIANS_PER_DEGREE
 import at.smiech.engine.math.Rect
 import at.smiech.engine.math.Vector2
 import kotlin.math.cos
@@ -968,7 +969,7 @@ class EntityFactory(val world: World, private val lit: Boolean = false) {
         speed: Float = SHOT_SPEED,
         size: Int = 0,
     ): EntityId {
-        val radians = angleDegrees * PI_OVER_180
+        val radians = angleDegrees * RADIANS_PER_DEGREE
         val forward = if (isPlayer) speed else -speed
 
         val id = world.createEntity()
@@ -1061,7 +1062,7 @@ class EntityFactory(val world: World, private val lit: Boolean = false) {
         speed: Float,
     ): EntityId {
         val size = EMBER_FRAME.toFloat()
-        val radians = angleDegrees * PI_OVER_180
+        val radians = angleDegrees * RADIANS_PER_DEGREE
         val id = world.createEntity()
         world.addComponent(
             id,
@@ -1503,9 +1504,6 @@ class EntityFactory(val world: World, private val lit: Boolean = false) {
         fun blastLightRadius(scale: Float): Int =
             ((BLAST_LIGHT_RADIUS * scale / BLAST_LIGHT_STEP).roundToInt() * BLAST_LIGHT_STEP)
                 .coerceIn(BLAST_LIGHT_STEP, BLAST_LIGHT_MAX_RADIUS)
-
-        /** Degrees to radians, for the spread on a fanned shot. */
-        const val PI_OVER_180 = 0.017453292f
 
         /** Which way every hostile's artwork points: left, toward the bat. */
         const val HOSTILE_ARTWORK_DEGREES = 180f

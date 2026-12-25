@@ -2,6 +2,7 @@ package at.smiech.cyanbat.scenery
 
 import at.smiech.engine.EngineColors
 import at.smiech.engine.ecs.LightingSystem
+import at.smiech.engine.math.smoothstep
 
 /**
  * The day a stage is flown through under a drawn sky: how the sky, sun, moon and stars look at any
@@ -147,10 +148,8 @@ internal fun fraction(value: Float, from: Float, to: Float): Float =
     if (to <= from) 1f else ((value - from) / (to - from)).coerceIn(0f, 1f)
 
 /** [fraction] eased in and out, so a change starts and finishes gently. */
-internal fun smoothstep(from: Float, to: Float, value: Float): Float {
-    val t = fraction(value, from, to)
-    return t * t * (3f - 2f * t)
-}
+internal fun smoothstep(from: Float, to: Float, value: Float): Float =
+    smoothstep(fraction(value, from, to))
 
 /** Opaque colors from plain RGB literals. */
 internal fun colors(vararg rgb: Int) = IntArray(rgb.size) { rgb[it] or OPAQUE }

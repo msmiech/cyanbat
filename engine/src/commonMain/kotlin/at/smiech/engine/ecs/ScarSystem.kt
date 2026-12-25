@@ -3,6 +3,7 @@ package at.smiech.engine.ecs
 import at.smiech.engine.FrameCache
 import at.smiech.engine.Graphics
 import at.smiech.engine.Input
+import at.smiech.engine.math.RADIANS_PER_DEGREE
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -287,7 +288,6 @@ class ScarSystem : GameSystem() {
 
         const val SOLID = 0x80
         const val OPAQUE = 0xFF000000.toInt()
-        const val RADIANS_PER_DEGREE = 0.017453292f
 
         fun brightness(color: Int): Int =
             ((color shr 16) and 0xFF) + ((color shr 8) and 0xFF) + (color and 0xFF)

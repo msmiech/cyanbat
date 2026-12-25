@@ -1,11 +1,14 @@
 package at.smiech.engine.ecs
 
+import at.smiech.engine.EngineColors
 import at.smiech.engine.Fragment
 import at.smiech.engine.FrameCache
 import at.smiech.engine.Graphics
 import at.smiech.engine.Input
 import at.smiech.engine.Pixmap
+import at.smiech.engine.math.RADIANS_PER_DEGREE
 import at.smiech.engine.math.Rect
+import at.smiech.engine.math.TWO_PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.floor
@@ -570,7 +573,7 @@ class DebrisSystem(
         val size = (2f * halfWidth[i] + kind.grows * gone).roundToInt()
         // In steps, as everything see-through in the game thins.
         val left = ((1f - gone) * PUFF_STEPS).roundToInt() / PUFF_STEPS
-        val shown = withAlpha(mix(color[i], lastColor[i], gone), kind.opacity * left)
+        val shown = EngineColors.withAlpha(mix(color[i], lastColor[i], gone), kind.opacity * left)
         graphics.drawOval(
             (centerX - size / 2f).roundToInt(),
             (centerY - size / 2f).roundToInt(),
@@ -592,10 +595,11 @@ class DebrisSystem(
                 top - (vy[i] * STREAK_SECONDS).roundToInt(),
                 size,
                 size,
-                withAlpha(shown, 0.45f)
+                EngineColors.withAlpha(shown, 0.45f)
             )
         }
-        graphics.drawRect(left, top, size, size, withAlpha(shown, minOf(1f, (1f - gone) * 2f)))
+        val fading = EngineColors.withAlpha(shown, minOf(1f, (1f - gone) * 2f))
+        graphics.drawRect(left, top, size, size, fading)
     }
 
     /**
@@ -709,11 +713,6 @@ class DebrisSystem(
         private const val SOLID = 0x80
         private const val WHITE = 0xFFFFFFFF.toInt()
         private const val BLACK = 0xFF000000.toInt()
-        private const val RADIANS_PER_DEGREE = 0.017453292f
-        private const val TWO_PI = 6.2831855f
-
-        private fun withAlpha(color: Int, alpha: Float): Int =
-            (color and 0xFFFFFF) or ((alpha.coerceIn(0f, 1f) * 255f).roundToInt() shl 24)
 
         /**
          * [from] turned [t] of the way to [to], opaque: a few hundred times a frame, so in place.

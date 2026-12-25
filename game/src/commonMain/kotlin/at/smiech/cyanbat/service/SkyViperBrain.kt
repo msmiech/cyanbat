@@ -1,6 +1,5 @@
 package at.smiech.cyanbat.service
 
-import at.smiech.cyanbat.ecs.GunComponent
 import at.smiech.cyanbat.ecs.ShotPattern
 import at.smiech.cyanbat.ecs.Volley
 import at.smiech.cyanbat.service.SkyViperBrain.Companion.AWAY_EXIT_HIGHEST
@@ -34,16 +33,12 @@ import at.smiech.cyanbat.util.SKY_VIPER_WEAVE_SPEED
 import at.smiech.cyanbat.util.SKY_VIPER_WING_BACK
 import at.smiech.engine.ecs.EntityId
 import at.smiech.engine.ecs.HealthComponent
-import at.smiech.engine.ecs.PlayerControlComponent
 import at.smiech.engine.ecs.SpriteComponent
-import at.smiech.engine.ecs.TransformComponent
-import at.smiech.engine.ecs.VelocityComponent
-import at.smiech.engine.ecs.WeaponComponent
 import at.smiech.engine.ecs.World
-import at.smiech.engine.math.Rect
-import at.smiech.engine.math.Vector2
-import kotlin.math.PI
-import kotlin.math.abs
+import at.smiech.engine.math.DEGREES_PER_RADIAN
+import at.smiech.engine.math.TWO_PI
+import at.smiech.engine.math.normalizedDegrees
+import at.smiech.engine.math.smoothstep
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -151,21 +146,15 @@ class SkyViperBrain(
     /** Seconds until it next spits or drops venom. */
     private var untilSpit = 0f
 
-    /** Volleys waiting to be fired, and the seconds until the next; see [fireQueued]. */
-    private var untilVolley = 0f
-    private val queued = ArrayDeque<Volley>()
+    /** What it spits, a volley at a time. */
+    private val volleys = VolleyQueue(world, headId)
 
-    // The path the head has flown, as a ring buffer of points at least a pixel apart, as long as the
-    // body needs.
-    private val pathX = FloatArray(PATH_POINTS)
-    private val pathY = FloatArray(PATH_POINTS)
-    private var newest = -1
-    private var points = 0
-    private val walker = Walker()
+    /** The path the head has flown, which the wings and the body are laid back along. */
+    private val trail = BodyTrail(PATH_POINTS, BodyTrail.PastEnd.ONWARD)
 
     init {
-        resetPath(headX, headY, trailing = Trailing.UP)
-        place(headId, headX, headY, rotation = HEAD_DOWN)
+        resetPath(Trailing.UP)
+        placeHead(rotation = HEAD_DOWN)
         layBody()
     }
 
@@ -192,10 +181,10 @@ class SkyViperBrain(
             Act.WEAVE -> weave(deltaTime)
             Act.RAIN -> rain(deltaTime)
         }
-        record(headX, headY)
-        place(headId, headX, headY, headRotation(lastX, lastY))
+        trail.record(headX, headY)
+        placeHead(headRotation(lastX, lastY))
         layBody()
-        fireQueued(deltaTime)
+        volleys.update(deltaTime)
     }
 
     // --- its entrance ------------------------------------------------------------------------------
@@ -215,7 +204,9 @@ class SkyViperBrain(
      * end follows; and at its end, the bite.
      */
     private fun dive() {
-        val (batX, batY) = batCenter() ?: (frameWidth / 3f to frameHeight / 2f)
+        val bat = world.livingBat()
+        val batX = bat?.centerX ?: (frameWidth / 3f)
+        val batY = bat?.centerY ?: (frameHeight / 2f)
         curveX[3] = batX + BITE_X
         curveY[3] = batY + BITE_Y
         curveX[2] = batX + DIVE_SWING_X
@@ -304,12 +295,14 @@ class SkyViperBrain(
 
     /** In from above the frame to hover ahead of the bat, high enough to dive at it. */
     private fun startDescent() {
-        val (batX, batY) = batCenter() ?: (frameWidth / 3f to frameHeight / 2f)
+        val bat = world.livingBat()
+        val batX = bat?.centerX ?: (frameWidth / 3f)
+        val batY = bat?.centerY ?: (frameHeight / 2f)
         hoverX = (batX + HOVER_LEAD).coerceIn(HOVER_LEFTMOST, frameWidth - HOVER_EDGE)
         hoverY = (batY - HOVER_ABOVE).coerceIn(HOVER_HIGHEST, HOVER_LOWEST)
         headX = hoverX + DESCENT_FROM_X
         headY = -FRAME
-        resetPath(headX, headY, trailing = Trailing.UP)
+        resetPath(Trailing.UP)
         curveX[0] = headX
         curveY[0] = headY
         curveX[1] = headX
@@ -323,12 +316,12 @@ class SkyViperBrain(
 
     /** In from the right along the bottom of the frame, to gather there and climb at the bat. */
     private fun startApproach() {
-        val batX = batCenter()?.first ?: (frameWidth / 3f)
+        val batX = world.livingBat()?.centerX ?: (frameWidth / 3f)
         hoverX = (batX + CLIMB_LEAD).coerceIn(CLIMB_LEFTMOST, frameWidth - HOVER_EDGE)
         hoverY = frameHeight - CLIMB_ABOVE_BOTTOM
         headX = frameWidth + FRAME
         headY = hoverY
-        resetPath(headX, headY, trailing = Trailing.RIGHT)
+        resetPath(Trailing.RIGHT)
         for (i in 0..3) {
             curveX[i] = headX + (hoverX - headX) * i / 3f
             curveY[i] = hoverY
@@ -338,7 +331,7 @@ class SkyViperBrain(
 
     private fun descend() {
         val t = (actTime / DESCENT_SECONDS).coerceAtMost(1f)
-        follow(eased(t))
+        follow(smoothstep(t))
         if (t < 1f) return
         // It does not spit from below: the climb alone is what to watch.
         untilSpit = if (hoverY > frameHeight / 2f) 0f else REAR_SPIT_SECONDS
@@ -356,11 +349,13 @@ class SkyViperBrain(
         if (actTime > tell - SHIVER_SECONDS) headX += sin(clock * SHIVER_RATE) * SHIVER
         if (untilSpit > 0f) {
             untilSpit -= deltaTime
-            if (untilSpit <= 0f) queue(spitFor(phase))
+            if (untilSpit <= 0f) volleys.add(spitFor(phase))
         }
         if (actTime < tell) return
 
-        val (batX, batY) = batCenter() ?: (headX - FRAME to headY)
+        val bat = world.livingBat()
+        val batX = bat?.centerX ?: (headX - FRAME)
+        val batY = bat?.centerY ?: headY
         val heading = leftward(atan2(batY - headY, batX - headX) * DEGREES_PER_RADIAN)
         dirX = cos(heading / DEGREES_PER_RADIAN)
         dirY = sin(heading / DEGREES_PER_RADIAN)
@@ -380,7 +375,7 @@ class SkyViperBrain(
         // Enraged, a ring from where the bat was when it was aimed.
         if (phase >= 3 && !ringThrown && along >= aimDistance) {
             ringThrown = true
-            queue(RING)
+            volleys.add(RING)
         }
         if (headOutOfSight()) step(Act.LEAVING)
     }
@@ -389,7 +384,7 @@ class SkyViperBrain(
 
     /** In from the right, to cross the frame round the bat's height. */
     private fun startWeave() {
-        val batY = batCenter()?.second ?: (frameHeight / 2f)
+        val batY = world.livingBat()?.centerY ?: (frameHeight / 2f)
         val wider = weaveAmplitude() - WEAVE_AMPLITUDE
         laneY = (batY + (random.nextFloat() * 2f - 1f) * WEAVE_JITTER).coerceIn(
             WEAVE_HIGHEST + wider,
@@ -398,7 +393,7 @@ class SkyViperBrain(
         startX = frameWidth + FRAME
         headX = startX
         headY = laneY
-        resetPath(headX, headY, trailing = Trailing.RIGHT)
+        resetPath(Trailing.RIGHT)
         untilSpit = WEAVE_FIRST_SPIT_SECONDS
         step(Act.WEAVE)
     }
@@ -411,7 +406,7 @@ class SkyViperBrain(
             untilSpit -= deltaTime
             if (untilSpit <= 0f) {
                 untilSpit += WEAVE_SPIT_SECONDS
-                queue(spitFor(phase))
+                volleys.add(spitFor(phase))
             }
         }
         if (headX < -FRAME / 2f) beginLeaving(-pace, 0f)
@@ -426,7 +421,7 @@ class SkyViperBrain(
         startX = frameWidth + FRAME
         headX = startX
         headY = RAIN_Y
-        resetPath(headX, headY, trailing = Trailing.RIGHT)
+        resetPath(Trailing.RIGHT)
         untilSpit = 0f
         step(Act.RAIN)
     }
@@ -439,7 +434,7 @@ class SkyViperBrain(
             untilSpit -= deltaTime
             if (untilSpit <= 0f) {
                 untilSpit += SKY_VIPER_DROP_SECONDS
-                queue(DROP)
+                volleys.add(DROP)
             }
         }
         if (headX < -FRAME / 2f) beginLeaving(-SKY_VIPER_RAIN_SPEED, 0f)
@@ -470,49 +465,31 @@ class SkyViperBrain(
     private fun headRotation(lastX: Float, lastY: Float): Float {
         val current = world.getComponent(headId, SpriteComponent::class)?.rotationDegrees ?: 0f
         val target = when {
-            act == Act.REAR -> batCenter()?.let { (batX, batY) ->
-                leftward(atan2(batY - headY, batX - headX) * DEGREES_PER_RADIAN) - 180f
+            act == Act.REAR -> world.livingBat()?.let { bat ->
+                val heading = atan2(bat.centerY - headY, bat.centerX - headX) * DEGREES_PER_RADIAN
+                leftward(heading) - 180f
             } ?: 0f
 
-            hypot(headX - lastX, headY - lastY) > MOVING ->
-                normalized(
-                    leftward(
-                        atan2(
-                            headY - lastY,
-                            headX - lastX
-                        ) * DEGREES_PER_RADIAN
-                    ) - 180f
-                )
+            hypot(headX - lastX, headY - lastY) > MOVING -> {
+                val heading = atan2(headY - lastY, headX - lastX) * DEGREES_PER_RADIAN
+                normalizedDegrees(leftward(heading) - 180f)
+            }
 
             else -> current
         }
-        return current + (normalized(target - current)).coerceIn(-TURN_PER_TICK, TURN_PER_TICK)
+        return current + normalizedDegrees(target - current).coerceIn(-TURN_PER_TICK, TURN_PER_TICK)
     }
 
     /**
-     * Starts the path afresh at ([x], [y]), out of sight, the body trailing back from it straight up
+     * Starts the path afresh at the head, out of sight, the body trailing back from it straight up
      * above the frame or off to its right, whichever it comes in from.
      */
-    private fun resetPath(x: Float, y: Float, trailing: Trailing) {
-        points = 0
-        newest = -1
-        var back = BODY_LENGTH + PATH_SPARE
-        while (back >= 0f) {
-            when (trailing) {
-                Trailing.UP -> record(x, y - back, force = true)
-                Trailing.RIGHT -> record(x + back, y, force = true)
-            }
-            back -= PATH_STEP
+    private fun resetPath(trailing: Trailing) {
+        val length = BODY_LENGTH + PATH_SPARE
+        when (trailing) {
+            Trailing.UP -> trail.restart(headX, headY, length, backX = 0f, backY = -1f)
+            Trailing.RIGHT -> trail.restart(headX, headY, length, backX = 1f, backY = 0f)
         }
-    }
-
-    /** Adds a point to the head's path, unless it is within a pixel of the last one. */
-    private fun record(x: Float, y: Float, force: Boolean = false) {
-        if (!force && points > 0 && hypot(x - pathX[newest], y - pathY[newest]) < 1f) return
-        newest = (newest + 1) % PATH_POINTS
-        pathX[newest] = x
-        pathY[newest] = y
-        if (points < PATH_POINTS) points++
     }
 
     /**
@@ -523,110 +500,27 @@ class SkyViperBrain(
         val woundRow = world.getComponent(headId, SpriteComponent::class)?.srcY ?: 0
         // The wings first, on a walk of their own, since they sit among the parts; turned along the
         // path just ahead of them.
-        walker.start()
-        walker.walkTo(SKY_VIPER_WING_BACK - WING_LINE)
-        walker.walkTo(SKY_VIPER_WING_BACK)
-        placePart(wingsId, walker.x, walker.y, walker.aheadX, walker.aheadY, woundRow)
-        walker.start()
-        var aheadX = walker.x
-        var aheadY = walker.y
+        trail.startWalk(headX, headY)
+        trail.walkTo(SKY_VIPER_WING_BACK - WING_LINE)
+        trail.walkTo(SKY_VIPER_WING_BACK)
+        layPart(wingsId, woundRow)
+        trail.startWalk(headX, headY)
         for ((index, part) in parts.withIndex()) {
-            walker.walkTo(SKY_VIPER_NECK_BACK + index * SKY_VIPER_SPACING)
-            placePart(part, walker.x, walker.y, aheadX, aheadY, woundRow)
-            aheadX = walker.x
-            aheadY = walker.y
+            trail.walkTo(SKY_VIPER_NECK_BACK + index * SKY_VIPER_SPACING)
+            layPart(part, woundRow)
         }
     }
 
-    /** Walks back along the path from the head, by distance; see [layBody]. */
-    private inner class Walker {
-        /** Where it has walked to, and the point it walked on from. */
-        var x = 0f
-        var y = 0f
-        var aheadX = 0f
-        var aheadY = 0f
-        private var cursor = 0
-        private var remaining = 0
-        private var walked = 0f
-
-        /** Back at the head, with the whole path behind it. */
-        fun start() {
-            x = headX
-            y = headY
-            cursor = newest
-            remaining = points
-            walked = 0f
-        }
-
-        /** On to [distance] behind the head, noting the point a little ahead of where it stops. */
-        fun walkTo(distance: Float) {
-            aheadX = x
-            aheadY = y
-            var left = distance - walked
-            while (left > 0f) {
-                if (remaining == 0) {
-                    // Past the end of the path, the body runs on the way the path last went.
-                    val dx = x - aheadX
-                    val dy = y - aheadY
-                    val length = hypot(dx, dy)
-                    if (length > EPSILON) {
-                        x += dx / length * left
-                        y += dy / length * left
-                    } else {
-                        y -= left
-                    }
-                    break
-                }
-                val toX = pathX[cursor]
-                val toY = pathY[cursor]
-                val step = hypot(toX - x, toY - y)
-                if (step >= left) {
-                    x += (toX - x) * left / step
-                    y += (toY - y) * left / step
-                    break
-                }
-                left -= step
-                x = toX
-                y = toY
-                cursor = (cursor - 1 + PATH_POINTS) % PATH_POINTS
-                remaining--
-            }
-            walked = distance
-        }
-    }
-
-    /** A part at ([x], [y]), turned to lie along the body toward the point ahead of it. */
-    private fun placePart(
-        id: EntityId,
-        x: Float,
-        y: Float,
-        aheadX: Float,
-        aheadY: Float,
-        woundRow: Int
-    ) {
-        val rotation = if (aheadX != x || aheadY != y) {
-            normalized(atan2(aheadY - y, aheadX - x) * DEGREES_PER_RADIAN - 180f)
-        } else {
-            world.getComponent(id, SpriteComponent::class)?.rotationDegrees ?: 0f
-        }
-        place(id, x, y, rotation)
+    /** Lays part [id] where the walk back along the path has got to. */
+    private fun layPart(id: EntityId, woundRow: Int) {
+        world.placeAlong(id, trail.x, trail.y, trail.aheadX, trail.aheadY, FRAME)
         world.getComponent(id, SpriteComponent::class)?.srcY = woundRow
     }
 
-    /**
-     * Centers [id] on ([x], [y]) and sets its velocity to what it moved by, except for a jump out of
-     * sight, which is not movement.
-     */
-    private fun place(id: EntityId, x: Float, y: Float, rotation: Float) {
-        val transform = world.getComponent(id, TransformComponent::class) ?: return
-        val old = transform.rect
-        val rect = Rect.fromLTWH(x - HALF, y - HALF, FRAME, FRAME)
-        transform.rect = rect
-        val dx = rect.left - old.left
-        val dy = rect.top - old.top
-        world.getComponent(id, VelocityComponent::class)?.velocity =
-            if (abs(dx) + abs(dy) > FRAME) Vector2.Zero else Vector2(dx, dy)
-        world.getComponent(id, SpriteComponent::class)?.rotationDegrees = rotation
+    /** The head where it has got to, turned by [rotation]. */
+    private fun placeHead(rotation: Float) {
+        world.placeCentered(headId, headX, headY, FRAME)
+        world.getComponent(headId, SpriteComponent::class)?.rotationDegrees = rotation
     }
 
     /** Whether the head is wholly in the frame across, where what it fires will be fired. */
@@ -640,31 +534,8 @@ class SkyViperBrain(
         outOfSight(headId) && outOfSight(wingsId) && parts.all { outOfSight(it) }
 
     private fun outOfSight(id: EntityId): Boolean {
-        val rect = world.getComponent(id, TransformComponent::class)?.rect ?: return true
+        val rect = world.rectOf(id) ?: return true
         return rect.right <= 0f || rect.left >= frameWidth || rect.bottom <= 0f || rect.top >= frameHeight
-    }
-
-    // --- firing --------------------------------------------------------------------------------------
-
-    private fun queue(volley: Volley) {
-        queued.addLast(volley)
-    }
-
-    /**
-     * Fires the queue one volley at a time, a little apart, through the head's gun and ordinary
-     * weapon, whose cadence never comes round on its own; see [TRIGGERED_INTERVAL].
-     */
-    private fun fireQueued(deltaTime: Float) {
-        untilVolley -= deltaTime
-        if (untilVolley > 0f || queued.isEmpty()) return
-        val volley = queued.removeFirst()
-        untilVolley = VOLLEY_GAP_SECONDS
-        world.getComponent(headId, GunComponent::class)?.apply {
-            volleys = listOf(volley)
-            next = 0
-        }
-        world.getComponent(headId, WeaponComponent::class)
-            ?.let { it.timeSinceLastShot = it.interval }
     }
 
     // --- helpers -------------------------------------------------------------------------------------
@@ -672,16 +543,6 @@ class SkyViperBrain(
     private fun step(next: Act) {
         act = next
         actTime = 0f
-    }
-
-    /** The living bat's center, or null. */
-    private fun batCenter(): Pair<Float, Float>? {
-        for (id in world.query(PlayerControlComponent::class, TransformComponent::class)) {
-            if (world.getComponent(id, HealthComponent::class)?.alive == false) continue
-            val rect = world.getComponent(id, TransformComponent::class)?.rect ?: continue
-            return rect.centerX to rect.centerY
-        }
-        return null
     }
 
     /** What it does, pass after pass. */
@@ -735,7 +596,6 @@ class SkyViperBrain(
         /** How long the body is, wings to tail, which a fresh path has to hold. */
         private val BODY_LENGTH = SKY_VIPER_NECK_BACK + 10 * SKY_VIPER_SPACING
         private const val PATH_SPARE = 60f
-        private const val PATH_STEP = 4f
         private const val PATH_POINTS = 640
 
         /** Where across the frame it lurks above, and how long, while its screech is heard. */
@@ -847,15 +707,7 @@ class SkyViperBrain(
         /** Its head as it lurks above the frame, pointing as near straight down as it ever does. */
         private const val HEAD_DOWN = -STEEPEST
 
-        /** Seconds between the volleys of one burst. */
-        private const val VOLLEY_GAP_SECONDS = 0.22f
-
-        private const val DEGREES_PER_RADIAN = 57.29578f
-        private const val TWO_PI = (2.0 * PI).toFloat()
         private const val EPSILON = 1e-3f
-
-        /** Longer than any fight: the brain fires the gun, never its cadence. */
-        const val TRIGGERED_INTERVAL = 1_000_000f
 
         /** What it spits: a fan at the bat, a wider one from its second phase. */
         private val FAN = Volley(
@@ -904,24 +756,10 @@ class SkyViperBrain(
             else -> 1
         }
 
-        /** [degrees] into -180..180. */
-        private fun normalized(degrees: Float): Float {
-            var turned = degrees % 360f
-            if (turned > 180f) turned -= 360f
-            if (turned <= -180f) turned += 360f
-            return turned
-        }
-
         /** The heading [degrees] turned back to within [STEEPEST] of straight left. */
         private fun leftward(degrees: Float): Float {
-            val off = normalized(degrees - 180f).coerceIn(-STEEPEST, STEEPEST)
+            val off = normalizedDegrees(degrees - 180f).coerceIn(-STEEPEST, STEEPEST)
             return 180f + off
-        }
-
-        /** Smoothstep over 0..1. */
-        private fun eased(t: Float): Float {
-            val c = t.coerceIn(0f, 1f)
-            return c * c * (3f - 2f * c)
         }
     }
 }
