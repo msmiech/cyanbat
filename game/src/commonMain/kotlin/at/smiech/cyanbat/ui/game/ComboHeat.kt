@@ -17,10 +17,10 @@ import at.smiech.cyanbat.util.COMBO_FONT_SIZE
 import at.smiech.cyanbat.util.COMBO_MIN_FLAME_STRENGTH
 import at.smiech.cyanbat.util.COMBO_SUPERNOVA_CYCLES_PER_SECOND
 import at.smiech.engine.EngineColors
-import org.jetbrains.compose.resources.StringResource
 import kotlin.math.floor
 import kotlin.math.log2
 import kotlin.math.roundToInt
+import org.jetbrains.compose.resources.StringResource
 
 /**
  * How hot the combo readout burns at a given multiplier: its title, its color, the size of its
@@ -206,21 +206,6 @@ internal object ComboHeat {
 /** log2 of an Int, as a Float. */
 private fun log2(value: Int): Float = log2(value.toFloat())
 
-/**
- * [from] toward [to] by [t], opaque. [EngineColors.lerp] also blends alpha but allocates an array
- * per call, and the readout blends colors per glyph, every frame.
- */
-internal fun mix(from: Int, to: Int, t: Float): Int {
-    val amount = t.coerceIn(0f, 1f)
-    val r = mixChannel(from ushr 16, to ushr 16, amount)
-    val g = mixChannel(from ushr 8, to ushr 8, amount)
-    val b = mixChannel(from, to, amount)
-    return (0xFF shl 24) or (r shl 16) or (g shl 8) or b
-}
-
-/** One 8-bit channel of [mix]. */
-private fun mixChannel(from: Int, to: Int, t: Float): Int {
-    val a = from and 0xFF
-    val b = to and 0xFF
-    return (a + (b - a) * t).roundToInt()
-}
+/** [from] blended toward [to] by [t], as [EngineColors.lerp] does, but always opaque. */
+internal fun mix(from: Int, to: Int, t: Float): Int =
+    EngineColors.lerp(from, to, t) or EngineColors.BLACK

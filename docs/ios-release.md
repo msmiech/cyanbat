@@ -162,8 +162,10 @@ None of this could be tried without a Mac, so all of it needs a look:
 
 - **Sound:** the menu's loop, a stage's layered music building with the combo, the muffle under the
   level-up dialog, effects, the fanfare and the game over's track. Listen for crackles: if the music
-  stutters, raise `IosLayeredMusic.CHUNKS`. Also: the silent switch silences the game; a phone call,
-  Siri, or unplugging headphones mid-run, then coming back; Music or a podcast playing alongside.
+  stutters, raise `IosLayeredMusic.CHUNKS`. In a busy fight every hit and kill should be heard, one
+  over another, with no frame dropped as they start. Also: the silent switch silences the game; a
+  phone call, Siri, or unplugging headphones mid-run, then coming back; Music or a podcast playing
+  alongside.
 - **Pausing:** the pause button pauses; a tap resumes; *Quit to menu* leaves and keeps the
   highscore. Going to the home screen mid-run pauses the run and the menu's music.
 - **Touch:** dragging the bat, the stick (Settings → On-screen stick), a finger landing on the pause

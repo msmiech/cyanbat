@@ -8,13 +8,13 @@ and the list of these files.
 - `PointerTouchHandler` handles touch. On desktop, mouse motion counts as a drag.
 - A finger flies the bat one of two ways, the player's `TouchSteering`: dragging it, or a stick
   (`VirtualStick`, which `PlayerInputSystem` reads as a pad's stick). The stick is not there until a
-  thumb is: wherever the first finger goes down becomes its center, `GameScreen.drawStick` draws it
-  in the HUD only while it is held, and lifting the thumb takes it away. Its radius, which the thumb
-  travels most of for full speed, is the player's `StickSensitivity`. With the stick on, nothing
-  drags the bat, and keys and pads still beat it. The stick reads its thumb's place off
-  `Input.getTouchX` rather than the events, which an overlay may have read meanwhile. A run reads
-  both settings every update, through `SteeringSettings` in its environment, as it reads the
-  sound's.
+  thumb is: wherever the first finger goes down becomes its center, `drawStick`
+  (`TouchControlsHud.kt`) draws it in the HUD only while it is held, and lifting the thumb takes it
+  away. Its radius, which the thumb travels most of for full speed, is the player's
+  `StickSensitivity`. With the stick on, nothing drags the bat, and keys and pads still beat it. The
+  stick reads its thumb's place off `Input.getTouchX` rather than the events, which an overlay may
+  have read meanwhile. A run reads both settings every update, through `SteeringSettings` in its
+  environment, as it reads the sound's.
 - Where there is a touch screen (`hasTouchScreen`: Android, iOS, and a browser that reports touch
   points), Settings offers the stick as a switch, with its sensitivity under it while it is on, and
   a player who has not chosen (`touchSteering` is null) is asked in a `SteeringDialog` after the
@@ -72,7 +72,7 @@ and the list of these files.
 - Vibration goes to whatever the player is holding, and only to that. `AndroidGameActivity`
   remembers the device of the last key, or stick past its dead zone, that the game took, and a touch
   hands it back to the phone; `AndroidHaptics` rumbles that device's motors if it has any, and the
-  phone's otherwise. The player's switch is applied by `ObservedHaptics`, which the host wraps round
-  the haptics it hands the game. The desktop rumbles the pad last used, and only while the player
-  plays with a pad; the browser has nothing to vibrate, and its Settings leave the switch out
-  (`canVibrate`).
+  phone's otherwise, on a thread of its own, since the system can take a few frames to answer. The
+  player's switch is applied by `ObservedHaptics`, which the host wraps round the haptics it hands
+  the game. The desktop rumbles the pad last used, and only while the player plays with a pad; the
+  browser has nothing to vibrate, and its Settings leave the switch out (`canVibrate`).

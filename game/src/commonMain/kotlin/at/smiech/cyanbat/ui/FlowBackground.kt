@@ -10,6 +10,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -18,12 +19,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
-import kotlin.math.PI
+import at.smiech.engine.math.TWO_PI
+import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
-
-/** A full turn, in radians. */
-private const val TAU = (2 * PI).toFloat()
 
 /** Sky, top to bottom: deep teal fading down to near black, darkest where the buttons sit. */
 private val SKY = listOf(Color(0xFF0D4B5A), Color(0xFF07313D), Color(0xFF03141B))
@@ -45,6 +44,11 @@ private const val SAMPLES = 64
 
 /** How far a strand weaves off its place in the sheet, as a fraction of the height. */
 private const val RIPPLE = 0.012f
+
+/**
+ * How far through its weave the strand at the sheet's edge is ahead of its middle one, in radians.
+ */
+private const val STRAND_LAG = 2.6f
 
 /** How many sparkles drift along the wave. */
 private const val SPARKLE_COUNT = 48
@@ -104,17 +108,76 @@ private class Sheet(
     /** The sheet's middle at [u] across the screen (0 to 1), [t] seconds in. */
     fun middle(u: Float, t: Float): Float =
         left + (right - left) * u + swell * (
-                0.65f * sin(TAU * 0.75f * u - speed * t + phase) +
-                        0.35f * sin(TAU * 1.6f * u + 0.6f * speed * t + 1.7f * phase)
+                0.65f * sin(TWO_PI * 0.75f * u - speed * t + phase) +
+                        0.35f * sin(TWO_PI * 1.6f * u + 0.6f * speed * t + 1.7f * phase)
                 )
 
     /** Signed half-breadth: through zero is where the sheet twists over. */
     fun span(u: Float, t: Float): Float =
-        breadth * sin(TAU * 0.5f * u - 0.7f * speed * t + 2.3f * phase)
+        breadth * sin(TWO_PI * 0.5f * u - 0.7f * speed * t + 2.3f * phase)
 
-    /** How far the strand at [f] (-1 to 1 across the sheet) has weaved off its place. */
-    fun ripple(u: Float, t: Float, f: Float): Float =
-        RIPPLE * sin(TAU * 1.3f * u - 1.2f * speed * t + 2.6f * f + phase)
+    /**
+     * How far through its weave the sheet's middle strand is, in radians. The strands either side
+     * of it are ahead and behind by up to [STRAND_LAG], and [Strands] weaves them all from this
+     * one.
+     */
+    fun ripple(u: Float, t: Float): Float = TWO_PI * 1.3f * u - 1.2f * speed * t + phase
+}
+
+/**
+ * Where [sheet]'s strands run at one moment. What they share, the sheet's middle and breadth and
+ * how far through its weave each point is, is worked out once a frame, and each strand from that by
+ * arithmetic alone: worked out strand by strand, the sines came to over ten thousand a frame.
+ */
+private class Strands(val sheet: Sheet) {
+    private val middle = FloatArray(SAMPLES + 1)
+    private val span = FloatArray(SAMPLES + 1)
+    private val rippleSin = FloatArray(SAMPLES + 1)
+    private val rippleCos = FloatArray(SAMPLES + 1)
+
+    /** Moves the sheet to [t] seconds in. */
+    fun moveTo(t: Float) {
+        for (i in 0..SAMPLES) {
+            val u = across(i)
+            val ripple = sheet.ripple(u, t)
+            middle[i] = sheet.middle(u, t)
+            span[i] = sheet.span(u, t)
+            rippleSin[i] = RIPPLE * sin(ripple)
+            rippleCos[i] = RIPPLE * cos(ripple)
+        }
+    }
+
+    /** Traces the strand at [f] (-1 to 1 across the sheet) into [path] over a screen [size]. */
+    fun trace(path: Path, f: Float, size: Size) {
+        val lagSin = sin(STRAND_LAG * f)
+        val lagCos = cos(STRAND_LAG * f)
+        path.moveTo(0f, size.height * height(0, f, lagSin, lagCos))
+        for (i in 1..SAMPLES) {
+            path.lineTo(across(i) * size.width, size.height * height(i, f, lagSin, lagCos))
+        }
+    }
+
+    /** Traces the sheet's outline into [path]: along its one edge and back along the other. */
+    fun traceOutline(path: Path, size: Size) {
+        trace(path, -1f, size)
+        val lagSin = sin(STRAND_LAG)
+        val lagCos = cos(STRAND_LAG)
+        for (i in SAMPLES downTo 0) {
+            path.lineTo(across(i) * size.width, size.height * height(i, 1f, lagSin, lagCos))
+        }
+        path.close()
+    }
+
+    /** How far across the screen point [i] of a strand is, 0 to 1. */
+    private fun across(i: Int): Float = i / SAMPLES.toFloat()
+
+    /**
+     * How far down the screen point [i] of the strand at [f] is, 0 to 1, given the sine and cosine
+     * of how far it lags the middle one: the sine of a sum, split up, since the whole strand lags
+     * by the same angle.
+     */
+    private fun height(i: Int, f: Float, lagSin: Float, lagCos: Float): Float =
+        middle[i] + f * span[i] + rippleSin[i] * lagCos + rippleCos[i] * lagSin
 }
 
 /** The wave's two sheets, back to front. */
@@ -173,7 +236,7 @@ private fun scatterSparkles(random: Random): List<Sparkle> = List(SPARKLE_COUNT)
         offset = 0.4f * (random.nextFloat() - random.nextFloat()),
         bob = 0.3f + 0.5f * random.nextFloat(),
         twinkle = 0.8f + 1.6f * random.nextFloat(),
-        phase = TAU * random.nextFloat(),
+        phase = TWO_PI * random.nextFloat(),
         radius = 0.7f + 1.5f * random.nextFloat(),
         glints = random.nextFloat() < 0.35f,
     )
@@ -206,12 +269,16 @@ fun FlowBackground(modifier: Modifier = Modifier) {
                 val edgeLine = Stroke(width = 1.5.dp.toPx())
                 val edgeHalo = Stroke(width = 6.dp.toPx())
                 val path = Path()
+                val sheets = SHEETS.map(::Strands)
                 onDrawBehind {
                     // Read here and only here, so a new frame redraws without recomposing.
                     val t = seconds.floatValue
                     drawRect(sky)
                     drawRect(light)
-                    for (sheet in SHEETS) drawSheet(sheet, t, path, hairline, edgeLine, edgeHalo)
+                    for (sheet in sheets) {
+                        sheet.moveTo(t)
+                        drawSheet(sheet, path, hairline, edgeLine, edgeHalo)
+                    }
                     for (sparkle in sparkles) drawSparkle(sparkle, t)
                 }
             }
@@ -231,23 +298,18 @@ private fun rememberSeconds(): FloatState {
     return seconds
 }
 
-/** Draws [sheet] [t] seconds in: its faint body, then its strands, the edges brightest. */
+/** Draws the sheet [strands] stands for: its faint body, then its strands, the edges brightest. */
 private fun DrawScope.drawSheet(
-    sheet: Sheet,
-    t: Float,
+    strands: Strands,
     path: Path,
     hairline: Stroke,
     edgeLine: Stroke,
     edgeHalo: Stroke,
 ) {
+    val sheet = strands.sheet
     // A faint body between the outermost strands, so the sheet has substance between its lines.
     path.reset()
-    traceStrand(path, sheet, t, -1f)
-    for (i in SAMPLES downTo 0) {
-        val u = i / SAMPLES.toFloat()
-        path.lineTo(u * size.width, strandY(sheet, u, t, 1f))
-    }
-    path.close()
+    strands.traceOutline(path, size)
     drawPath(path, SHEET_BODY, alpha = 0.05f * sheet.brightness)
 
     for (s in 0 until sheet.strands) {
@@ -258,7 +320,7 @@ private fun DrawScope.drawSheet(
         val edge = f2 * f2 * f2 * f2
         val alpha = (0.07f + 0.43f * edge) * sheet.brightness
         path.reset()
-        traceStrand(path, sheet, t, f)
+        strands.trace(path, f, size)
         if (edge > 0.5f) {
             drawPath(path, STRAND, alpha = 0.07f * sheet.brightness, style = edgeHalo)
             drawPath(path, STRAND, alpha = alpha, style = edgeLine)
@@ -267,19 +329,6 @@ private fun DrawScope.drawSheet(
         }
     }
 }
-
-/** Traces the strand at [f] (-1 to 1 across [sheet]) into [path], from left to right. */
-private fun DrawScope.traceStrand(path: Path, sheet: Sheet, t: Float, f: Float) {
-    path.moveTo(0f, strandY(sheet, 0f, t, f))
-    for (i in 1..SAMPLES) {
-        val u = i / SAMPLES.toFloat()
-        path.lineTo(u * size.width, strandY(sheet, u, t, f))
-    }
-}
-
-/** How far down the screen the strand at [f] is, [u] of the way across. */
-private fun DrawScope.strandY(sheet: Sheet, u: Float, t: Float, f: Float): Float =
-    size.height * (sheet.middle(u, t) + f * sheet.span(u, t) + sheet.ripple(u, t, f))
 
 /** Draws [sparkle] where [t] seconds of drifting have carried it, at its current twinkle. */
 private fun DrawScope.drawSparkle(sparkle: Sparkle, t: Float) {

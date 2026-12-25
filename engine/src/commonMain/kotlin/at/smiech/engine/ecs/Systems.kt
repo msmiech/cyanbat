@@ -3,7 +3,9 @@ package at.smiech.engine.ecs
 import at.smiech.engine.EngineColors
 import at.smiech.engine.Graphics
 import at.smiech.engine.Input
+import at.smiech.engine.math.DEGREES_PER_RADIAN
 import at.smiech.engine.math.Vector2
+import at.smiech.engine.math.normalizedDegrees
 import kotlin.math.atan2
 import kotlin.math.roundToInt
 
@@ -193,23 +195,8 @@ class FacingSystem : GameSystem() {
 
             val heading = atan2(velocity.y, velocity.x) * DEGREES_PER_RADIAN
             sprites.require(id).rotationDegrees =
-                normalized(heading - facings.require(id).artworkDegrees)
+                normalizedDegrees(heading - facings.require(id).artworkDegrees)
         }
-    }
-
-    /**
-     * Into -180..180, so left-facing artwork flying left sits at zero like an unturned sprite
-     * rather than at a full turn.
-     */
-    private fun normalized(degrees: Float): Float {
-        var turned = degrees % 360f
-        if (turned > 180f) turned -= 360f
-        if (turned <= -180f) turned += 360f
-        return turned
-    }
-
-    private companion object {
-        const val DEGREES_PER_RADIAN = 57.29578f
     }
 }
 

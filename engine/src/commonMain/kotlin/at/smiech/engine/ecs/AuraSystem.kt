@@ -3,6 +3,7 @@ package at.smiech.engine.ecs
 import at.smiech.engine.EngineColors
 import at.smiech.engine.Graphics
 import at.smiech.engine.Input
+import at.smiech.engine.math.TWO_PI
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.pow
@@ -196,8 +197,8 @@ class AuraSystem(private val layer: Layer) : GameSystem() {
             if (elapsed > BOLT_FLASH_SECONDS * rate) continue
 
             val seed = slot * 1009 + strike * 7919
-            val startAngle = hash01(seed) * TAU
-            val sweep = (BOLT_MIN_SWEEP + hash01(seed + 1) * BOLT_SWEEP_RANGE) * TAU
+            val startAngle = hash01(seed) * TWO_PI
+            val sweep = (BOLT_MIN_SWEEP + hash01(seed + 1) * BOLT_SWEEP_RANGE) * TWO_PI
             val endAngle = startAngle + sweep
 
             // Squared, so an arc holds near full brightness and then drops out, as a real spark
@@ -253,8 +254,6 @@ class AuraSystem(private val layer: Layer) : GameSystem() {
     }
 
     private companion object {
-        const val TAU = 6.2831855f
-
         /**
          * A deterministic 0..1 from an integer, so a bolt looks the same on every
          * frame of its flash without being stored. Integer overflow is part of the

@@ -77,7 +77,8 @@ through the engine's `Graphics`, and the host draws that into a Compose `Canvas`
     - The platform pieces are in `:engine`'s `iosMain`: `IosAudioDevice` is the app's one
       `AVAudioEngine` and its ambient session, restarted after a call or a route change;
       `IosLayeredMusic` feeds the `StemMixer` to a player node from a serial dispatch queue, which
-      is the mixer's audio thread; effects are `AVAudioPlayer`s; `IosHaptics` is the Taptic Engine.
+      is the mixer's audio thread; effects are `AVAudioPlayer`s, played from a serial queue of their
+      own; `IosHaptics` is the Taptic Engine.
     - iOS has no Back, so the run draws a pause button and the pause screen a Quit button
       (`CyanBatEnvironment.pauseButton`; see [Input](input.md)).
     - `AppFocus` tells `GameSurface` whether the player is at the app, from UIKit's active and
@@ -92,15 +93,18 @@ through the engine's `Graphics`, and the host draws that into a Compose `Canvas`
   `isSystemInDarkTheme`). The main screen's night sky is the same in both, so the status bar's icons
   stay light over it (`SystemBarIcons`). The game's frame is not themed.
 - Android draws the menu's window under the status bar, the navigation bar and a display's cutout
-  (edge to edge, which SDK 35 and up enforce), and iOS under the Dynamic Island, the rounded
-  corners and the home indicator, so each menu screen pads what is on it to
-  `WindowInsets.safeDrawing` and lets its background, the main screen's sky among them, run on
-  under them. The scrolling screens pad inside the scroll, so their rows pass under the bars but
-  the last stops clear of them; the main screen's margins give way to an inset rather than add to
-  it, since a phone held landscape has no height to spare. The way back that a screen draws where
-  the platform has no Back (`SubScreen`) pads to the top and leading insets, the corner an iPhone's
-  Dynamic Island or rounded corner can take. On the desktop and in the browser the insets are
-  nothing.
+  (edge to edge), and iOS under the Dynamic Island, the rounded corners and the home indicator, so
+  each menu screen pads what is on it to `WindowInsets.safeDrawing` and lets its background, the
+  main screen's sky among them, run on under them. Android 15 and up do that to every app;
+  `MainActivity` asks for it (`enableEdgeToEdge`), or an older one leaves the cutout's strip black
+  and takes the bars' height away from the menu. The scrolling screens pad inside the scroll, so
+  their rows pass under the bars but the last stops clear of them; the main screen's margins give
+  way to an inset rather than add to it, since a phone held landscape has no height to spare. Where
+  the title and the buttons do not fit one under the other even so (`TitleAndButtons`), the buttons
+  go beside the title, and scroll if that is still too short: they are never cut off.
+  `MenuLayoutTest` holds that. The way back that a screen draws where the platform has no Back
+  (`SubScreen`) pads to the top and leading insets, the corner an iPhone's Dynamic Island or rounded
+  corner can take. On the desktop and in the browser the insets are nothing.
 - Each host builds a `CyanBatEnvironment` (assets, haptics, highscore, stage unlock and achievement
   stores, audio, steering and blood settings, exit-to-menu) and hands it to `GameScreen`.
   Persistence is interfaces in `:game`, backed by DataStore in `:app`, `java.util.prefs` in

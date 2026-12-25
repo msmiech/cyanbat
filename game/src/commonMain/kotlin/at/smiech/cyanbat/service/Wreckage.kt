@@ -28,8 +28,9 @@ import at.smiech.engine.ecs.TransformComponent
 import at.smiech.engine.ecs.VelocityComponent
 import at.smiech.engine.ecs.World
 import at.smiech.engine.ecs.WoundComponent
+import at.smiech.engine.math.RADIANS_PER_DEGREE
 import at.smiech.engine.math.Rect
-import kotlin.math.PI
+import at.smiech.engine.math.TWO_PI
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.roundToInt
@@ -61,6 +62,11 @@ class Wreckage(
     private val bleeds: () -> Boolean = { true },
     private val ground: () -> Ground,
 ) {
+    private val transforms = world.mapper(TransformComponent::class)
+    private val sprites = world.mapper(SpriteComponent::class)
+    private val collisions = world.mapper(CollisionComponent::class)
+    private val wounds = world.mapper(WoundComponent::class)
+
     /** Until the wounded next give off smoke; see [update]. */
     private var smolder = SMOLDER_SECONDS
 
@@ -84,12 +90,12 @@ class Wreckage(
         smolder -= deltaTime
         if (smolder > 0f) return
         smolder += SMOLDER_SECONDS
-        for (id in world.query(WoundComponent::class, SpriteComponent::class)) {
-            val row = world.getComponent(id, WoundComponent::class)?.row ?: 0
-            if (row == 0 || row == 1 && random.nextFloat() > LIGHTLY_WOUNDED_SMOKES) continue
-            val group = world.getComponent(id, CollisionComponent::class)?.group
-            if (group != CollisionGroup.ENEMY && group != CollisionGroup.PLAYER) continue
-            val rect = world.getComponent(id, TransformComponent::class)?.rect ?: continue
+        world.forEach(wounds, sprites) { id ->
+            val row = wounds.require(id).row
+            if (row == 0 || row == 1 && random.nextFloat() > LIGHTLY_WOUNDED_SMOKES) return@forEach
+            val group = collisions[id]?.group
+            if (group != CollisionGroup.ENEMY && group != CollisionGroup.PLAYER) return@forEach
+            val rect = transforms[id]?.rect ?: return@forEach
             val x = rect.left + rect.width * (0.3f + 0.4f * random.nextFloat())
             val y = rect.top + rect.height * (0.25f + 0.35f * random.nextFloat())
             debris.throwBit(
@@ -692,8 +698,6 @@ class Wreckage(
         private const val DUSTY_SIZE = 5f
         private const val DUSTY_SPEED = 90f
         private const val DARKEST = 120
-        private const val TWO_PI = (2.0 * PI).toFloat()
-        private const val RADIANS_PER_DEGREE = (PI / 180.0).toFloat()
 
         // What everything is made of. Stone is dead weight; chips skip; flesh drops and stays.
         private val STONE = DebrisMatter(gravity = 520f, drag = 0.3f, bounce = 0.28f, seconds = 5f)

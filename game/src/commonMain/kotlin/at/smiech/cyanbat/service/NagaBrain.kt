@@ -1,6 +1,5 @@
 package at.smiech.cyanbat.service
 
-import at.smiech.cyanbat.ecs.GunComponent
 import at.smiech.cyanbat.ecs.ShotPattern
 import at.smiech.cyanbat.ecs.Volley
 import at.smiech.cyanbat.service.NagaBrain.Companion.REARED_HEIGHT
@@ -43,18 +42,11 @@ import at.smiech.cyanbat.util.NAGA_TELL_SECONDS
 import at.smiech.engine.Pixmap
 import at.smiech.engine.ecs.EntityId
 import at.smiech.engine.ecs.HealthComponent
-import at.smiech.engine.ecs.PlayerControlComponent
 import at.smiech.engine.ecs.ShieldComponent
 import at.smiech.engine.ecs.SpriteComponent
-import at.smiech.engine.ecs.TransformComponent
-import at.smiech.engine.ecs.VelocityComponent
-import at.smiech.engine.ecs.WeaponComponent
 import at.smiech.engine.ecs.World
-import at.smiech.engine.math.Rect
-import at.smiech.engine.math.Vector2
-import kotlin.math.PI
-import kotlin.math.abs
-import kotlin.math.atan2
+import at.smiech.engine.math.TWO_PI
+import at.smiech.engine.math.smoothstep
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -176,16 +168,11 @@ class NagaBrain(
     /** Where the current swim began, which its humps are measured from. */
     private var swimStartX = 0f
 
-    /** Volleys waiting to be fired, and the seconds until the next; see [fireQueued]. */
-    private var untilVolley = 0f
-    private val queued = ArrayDeque<Volley>()
+    /** What it spits, a volley at a time, such as a strike's ring after a spit. */
+    private val volleys = VolleyQueue(world, headId)
 
-    // The path the head has swum, as a ring buffer of points at least a pixel apart, as long as the
-    // body needs.
-    private val pathX = FloatArray(PATH_POINTS)
-    private val pathY = FloatArray(PATH_POINTS)
-    private var newest = -1
-    private var points = 0
+    /** The path the head has swum, which the body follows while it swims. */
+    private val trail = BodyTrail(PATH_POINTS, BodyTrail.PastEnd.RIGHT)
 
     // The rearing body's curve, sampled, and how far along it each sample is.
     private val curveX = FloatArray(CURVE_SAMPLES + 1)
@@ -194,7 +181,7 @@ class NagaBrain(
 
     init {
         submerge(headX)
-        place(headId, headX, headY, rotation = 0f)
+        placeHead(rotation = 0f)
         layBody()
     }
 
@@ -221,10 +208,10 @@ class NagaBrain(
             Act.SINKING -> sink()
             Act.SWIM -> swim(deltaTime)
         }
-        place(headId, headX, headY, headRotation(lastX, lastY))
-        if (swimming) record(headX, headY)
+        placeHead(headRotation(lastX, lastY))
+        if (swimming) trail.record(headX, headY)
         layBody()
-        fireQueued(deltaTime)
+        volleys.update(deltaTime)
     }
 
     // --- the round -----------------------------------------------------------------------------------
@@ -256,7 +243,8 @@ class NagaBrain(
         baseX = riseX
         riseX = Float.NaN
         stationX = baseX - STATION_LEAD
-        stationY = (batCenter()?.second ?: (frameHeight * 0.4f)).coerceIn(REAR_HIGHEST, REAR_LOWEST)
+        stationY = (world.livingBat()?.centerY ?: (frameHeight * 0.4f))
+            .coerceIn(REAR_HIGHEST, REAR_LOWEST)
         moveFrom(stationX, frameHeight + BURIED, stationX, stationY)
         headX = fromX
         headY = fromY
@@ -270,9 +258,11 @@ class NagaBrain(
         if (phase >= 3) onSummon(if (phase >= 5) 3 else 2, phase >= 5 && rises % 2 == 0)
     }
 
+    // Every move is eased in and out but the strike, which goes at one speed.
+
     /** A tick of rising to its station. */
     private fun rise() {
-        val t = eased(actTime / NAGA_RISE_SECONDS)
+        val t = smoothstep(actTime / NAGA_RISE_SECONDS)
         headX = fromX + (toX - fromX) * t
         headY = fromY + (toY - fromY) * t
         if (actTime >= NAGA_RISE_SECONDS) step(Act.REARED)
@@ -284,17 +274,18 @@ class NagaBrain(
         untilSpit -= deltaTime
         if (untilSpit <= 0f) {
             untilSpit += spitSeconds()
-            queue(spitFor(phase))
+            volleys.add(spitFor(phase))
         }
         if (actTime < rearFor) return
-        val bat = batCenter()
         // It strikes only at a bat in front of it, the way its hood faces.
-        if (strikesLeft > 0 && bat != null && bat.first < headX - STRIKE_LEAST_LEAD) {
+        val bat = world.livingBat()
+        val batInFront = bat != null && bat.centerX < headX - STRIKE_LEAST_LEAD
+        if (strikesLeft > 0 && batInFront) {
             strikesLeft--
             val back = COIL_BACK
             moveFrom(headX, headY, headX + back, headY - back * 0.4f)
             step(Act.COIL)
-        } else if (sprayLeft && bat != null && bat.first < headX - STRIKE_LEAST_LEAD) {
+        } else if (sprayLeft && batInFront) {
             sprayLeft = false
             moveFrom(headX, headY, headX, SPRAY_HIGHEST)
             step(Act.DRAW_UP)
@@ -307,16 +298,16 @@ class NagaBrain(
     /** A tick of coiling back before a strike, then aiming it. */
     private fun coil() {
         val time = coilSeconds()
-        val t = eased(actTime / time)
+        val t = smoothstep(actTime / time)
         // A shiver on the way back, so the warning reads as tension rather than a drift.
         val shiver = sin(clock * SHIVER_RATE) * SHIVER * t
         headX = fromX + (toX - fromX) * t + shiver
         headY = fromY + (toY - fromY) * t
         if (actTime < time) return
         // Aimed once as it lets go and never steered, so a strike can always be dodged.
-        val bat = batCenter() ?: (headX - STRIKE_REACH_FALLBACK to headY)
-        var targetX = bat.first
-        var targetY = bat.second
+        val bat = world.livingBat()
+        var targetX = bat?.centerX ?: (headX - STRIKE_REACH_FALLBACK)
+        var targetY = bat?.centerY ?: headY
         val dx = targetX - baseX
         val dy = targetY - frameHeight
         val reach = hypot(dx, dy)
@@ -339,14 +330,14 @@ class NagaBrain(
         headY = fromY + dy / length * struck
         if (struck < length) return
         // A ring of spit from where it struck, as it draws back.
-        if (phase >= 2) queue(ringFor(phase))
+        if (phase >= 2) volleys.add(ringFor(phase))
         moveFrom(headX, headY, stationX, stationY)
         step(Act.RECOIL)
     }
 
     /** A tick of drawing back to its station after a strike. */
     private fun recoil() {
-        val t = eased(actTime / NAGA_RECOIL_SECONDS)
+        val t = smoothstep(actTime / NAGA_RECOIL_SECONDS)
         headX = fromX + (toX - fromX) * t
         headY = fromY + (toY - fromY) * t
         if (actTime < NAGA_RECOIL_SECONDS) return
@@ -357,7 +348,7 @@ class NagaBrain(
 
     /** A tick of drawing itself up before a spray, shivering harder as it nears the top. */
     private fun drawUp() {
-        val t = eased(actTime / NAGA_DRAW_UP_SECONDS)
+        val t = smoothstep(actTime / NAGA_DRAW_UP_SECONDS)
         headX = fromX + sin(clock * SHIVER_RATE) * SHIVER * t
         headY = fromY + (toY - fromY) * t
         if (actTime < NAGA_DRAW_UP_SECONDS) return
@@ -375,7 +366,7 @@ class NagaBrain(
         headX = fromX
         headY = fromY + (toY - fromY) * t
         if (sprayed < NAGA_SPRAY_BOLTS && t >= sprayed / (NAGA_SPRAY_BOLTS - 1f)) {
-            if (sprayed !in gapFrom until gapFrom + NAGA_SPRAY_GAP) fire(SPRAY_BOLT)
+            if (sprayed !in gapFrom until gapFrom + NAGA_SPRAY_GAP) volleys.fire(SPRAY_BOLT)
             sprayed++
         }
         if (t < 1f) return
@@ -385,7 +376,7 @@ class NagaBrain(
 
     /** A tick of sinking back under the water. */
     private fun sink() {
-        val t = eased(actTime / NAGA_SINK_SECONDS)
+        val t = smoothstep(actTime / NAGA_SINK_SECONDS)
         headX = fromX + (toX - fromX) * t
         headY = fromY + (toY - fromY) * t
         if (actTime >= NAGA_SINK_SECONDS && allUnder()) goUnder()
@@ -398,7 +389,8 @@ class NagaBrain(
         swimStartX = frameWidth + SWIM_ENTRY
         headX = swimStartX
         headY = SWIM_Y
-        submergedPath(headX, headY, trailingRight = true)
+        // Trailing off the frame to the right, the side it comes in from.
+        trail.restart(headX, headY, pathLength(), backX = 1f, backY = 0f)
         swimming = true
         untilSpit = FIRST_SPIT_SECONDS
         step(Act.SWIM)
@@ -420,7 +412,7 @@ class NagaBrain(
             untilSpit -= deltaTime
             if (untilSpit <= 0f) {
                 untilSpit += SWIM_SPIT_SECONDS
-                queue(spitFor(phase))
+                volleys.add(spitFor(phase))
             }
         }
         // Gone once the tail has followed it out past the left edge.
@@ -470,7 +462,7 @@ class NagaBrain(
         val least = RISE_LEFTMOST
         val most = frameWidth - RISE_EDGE_MARGIN
         if (rises == 0) return most
-        val bat = batCenter()?.first ?: (frameWidth / 3f)
+        val bat = world.livingBat()?.centerX ?: (frameWidth / 3f)
         val from = (bat + RISE_LEAST_LEAD).coerceIn(least, most)
         return from + random.nextFloat() * (most - from)
     }
@@ -488,15 +480,14 @@ class NagaBrain(
      */
     private fun headRotation(lastX: Float, lastY: Float): Float = when (act) {
         Act.STRIKE -> {
-            val heading = atan2(toY - fromY, toX - fromX) * DEGREES_PER_RADIAN
-            normalized(heading - 180f).coerceIn(-STRIKE_LEAN, STRIKE_LEAN)
+            leftFacingRotation(toX - fromX, toY - fromY).coerceIn(-STRIKE_LEAN, STRIKE_LEAN)
         }
 
         Act.SWIM -> {
             if (lastX == headX && lastY == headY) {
                 world.getComponent(headId, SpriteComponent::class)?.rotationDegrees ?: 0f
             } else {
-                normalized(atan2(headY - lastY, headX - lastX) * DEGREES_PER_RADIAN - 180f)
+                leftFacingRotation(headX - lastX, headY - lastY)
             }
         }
 
@@ -509,36 +500,11 @@ class NagaBrain(
         headY = frameHeight + BURIED
         baseX = x
         swimming = false
-        submergedPath(x, headY, trailingRight = false)
+        trail.restart(x, headY, pathLength(), backX = 0f, backY = 1f)
     }
 
-    /**
-     * Starts the body's path at ([x], [y]), the rest trailing off to the right (off the frame, for
-     * a swim coming in from that side) or hanging straight down under the water.
-     */
-    private fun submergedPath(x: Float, y: Float, trailingRight: Boolean) {
-        points = 0
-        newest = -1
-        val length = NAGA_SPACING * (parts.size + 2)
-        var along = length
-        while (along >= 0f) {
-            if (trailingRight) record(x + along, y, force = true) else record(
-                x,
-                y + along,
-                force = true
-            )
-            along -= PATH_STEP
-        }
-    }
-
-    /** Adds a point to the head's path, unless it is within a pixel of the last one. */
-    private fun record(x: Float, y: Float, force: Boolean = false) {
-        if (!force && points > 0 && hypot(x - pathX[newest], y - pathY[newest]) < 1f) return
-        newest = (newest + 1) % PATH_POINTS
-        pathX[newest] = x
-        pathY[newest] = y
-        if (points < PATH_POINTS) points++
-    }
+    /** How much path a body put down somewhere out of sight needs behind its head. */
+    private fun pathLength(): Float = NAGA_SPACING * (parts.size + 2)
 
     /** Lays the body for the current act, every part drawn from the head's wound row. */
     private fun layBody() {
@@ -547,41 +513,12 @@ class NagaBrain(
         for (part in parts) world.getComponent(part, SpriteComponent::class)?.srcY = woundRow
     }
 
-    /**
-     * Swimming: each part [NAGA_SPACING] behind the one in front along the head's path, by distance
-     * rather than time, so the body neither bunches nor strings out as the head's speed changes.
-     */
+    /** Swimming: each part [NAGA_SPACING] behind the one in front along the head's path. */
     private fun layAlongPath() {
-        var x = headX
-        var y = headY
-        var aheadX = x
-        var aheadY = y
-        var cursor = newest
-        var remaining = points
+        trail.startWalk(headX, headY)
         for (part in parts) {
-            var left = NAGA_SPACING
-            while (left > 0f) {
-                if (remaining == 0) {
-                    x += left
-                    break
-                }
-                val toX = pathX[cursor]
-                val toY = pathY[cursor]
-                val step = hypot(toX - x, toY - y)
-                if (step >= left) {
-                    x += (toX - x) * left / step
-                    y += (toY - y) * left / step
-                    break
-                }
-                left -= step
-                x = toX
-                y = toY
-                cursor = (cursor - 1 + PATH_POINTS) % PATH_POINTS
-                remaining--
-            }
-            placePart(part, x, y, aheadX, aheadY)
-            aheadX = x
-            aheadY = y
+            trail.walkOn(NAGA_SPACING)
+            world.placeAlong(part, trail.x, trail.y, trail.aheadX, trail.aheadY, FRAME)
         }
     }
 
@@ -633,36 +570,16 @@ class NagaBrain(
                 x = curveX[sample] + (curveX[sample + 1] - curveX[sample]) * f
                 y = curveY[sample] + (curveY[sample + 1] - curveY[sample]) * f
             }
-            placePart(part, x, y, aheadX, aheadY)
+            world.placeAlong(part, x, y, aheadX, aheadY, FRAME)
             aheadX = x
             aheadY = y
         }
     }
 
-    /** A part at ([x], [y]), turned to lie along the body toward the part in front of it. */
-    private fun placePart(id: EntityId, x: Float, y: Float, aheadX: Float, aheadY: Float) {
-        val rotation = if (aheadX != x || aheadY != y) {
-            normalized(atan2(aheadY - y, aheadX - x) * DEGREES_PER_RADIAN - 180f)
-        } else {
-            world.getComponent(id, SpriteComponent::class)?.rotationDegrees ?: 0f
-        }
-        place(id, x, y, rotation)
-    }
-
-    /**
-     * Centers [id] on ([x], [y]) and sets its velocity to what it moved by, except for a jump under
-     * the water, which is not movement.
-     */
-    private fun place(id: EntityId, x: Float, y: Float, rotation: Float) {
-        val transform = world.getComponent(id, TransformComponent::class) ?: return
-        val old = transform.rect
-        val rect = Rect.fromLTWH(x - HALF, y - HALF, FRAME, FRAME)
-        transform.rect = rect
-        val dx = rect.left - old.left
-        val dy = rect.top - old.top
-        world.getComponent(id, VelocityComponent::class)?.velocity =
-            if (abs(dx) + abs(dy) > FRAME) Vector2.Zero else Vector2(dx, dy)
-        world.getComponent(id, SpriteComponent::class)?.rotationDegrees = rotation
+    /** The head where it has got to, turned by [rotation]. */
+    private fun placeHead(rotation: Float) {
+        world.placeCentered(headId, headX, headY, FRAME)
+        world.getComponent(headId, SpriteComponent::class)?.rotationDegrees = rotation
     }
 
     /** Whether the whole serpent is under the water. */
@@ -670,36 +587,7 @@ class NagaBrain(
 
     /** Whether part [id] is wholly under the water. */
     private fun isUnder(id: EntityId): Boolean =
-        (world.getComponent(id, TransformComponent::class)?.rect?.top
-            ?: Float.MAX_VALUE) > frameHeight + UNDER_MARGIN
-
-    // --- firing ------------------------------------------------------------------------------------
-
-    /** Queues [volley] to be fired; see [fireQueued]. */
-    private fun queue(volley: Volley) {
-        queued.addLast(volley)
-    }
-
-    /**
-     * Fires the queue one volley at a time, a little apart, through the head's gun and ordinary
-     * weapon, whose cadence never comes round on its own; see [TRIGGERED_INTERVAL].
-     */
-    private fun fireQueued(deltaTime: Float) {
-        untilVolley -= deltaTime
-        if (untilVolley > 0f || queued.isEmpty()) return
-        untilVolley = VOLLEY_GAP_SECONDS
-        fire(queued.removeFirst())
-    }
-
-    /** Fires [volley] on the next tick. */
-    private fun fire(volley: Volley) {
-        world.getComponent(headId, GunComponent::class)?.apply {
-            volleys = listOf(volley)
-            next = 0
-        }
-        world.getComponent(headId, WeaponComponent::class)
-            ?.let { it.timeSinceLastShot = it.interval }
-    }
+        (world.rectOf(id)?.top ?: Float.MAX_VALUE) > frameHeight + UNDER_MARGIN
 
     // --- helpers -----------------------------------------------------------------------------------
 
@@ -715,24 +603,6 @@ class NagaBrain(
         fromY = y0
         toX = x1
         toY = y1
-    }
-
-    /** The living bat's center, or null. */
-    private fun batCenter(): Pair<Float, Float>? {
-        for (id in world.query(PlayerControlComponent::class, TransformComponent::class)) {
-            if (world.getComponent(id, HealthComponent::class)?.alive == false) continue
-            val rect = world.getComponent(id, TransformComponent::class)?.rect ?: continue
-            return rect.centerX to rect.centerY
-        }
-        return null
-    }
-
-    /** [degrees] into -180..180. */
-    private fun normalized(degrees: Float): Float {
-        var turned = degrees % 360f
-        if (turned > 180f) turned -= 360f
-        if (turned <= -180f) turned += 360f
-        return turned
     }
 
     /** What it is doing, round after round. */
@@ -770,7 +640,6 @@ class NagaBrain(
 
     companion object {
         private const val FRAME = NAGA_FRAME.toFloat()
-        private const val HALF = FRAME / 2f
 
         /** How long it stays under when it first arrives, so the banner announcing it can be read. */
         private const val ENTRANCE_SECONDS = 2.4f
@@ -882,18 +751,7 @@ class NagaBrain(
         /** Enough path for the body at its most strung out, with points at least a pixel apart. */
         private const val PATH_POINTS = 640
 
-        /** The spacing of the path points laid for a submerged body. */
-        private const val PATH_STEP = 4f
         private const val EPSILON = 1e-3f
-
-        /** Seconds between the volleys of one burst, such as a strike's ring after a spit. */
-        private const val VOLLEY_GAP_SECONDS = 0.22f
-
-        private const val DEGREES_PER_RADIAN = 57.29578f
-        private const val TWO_PI = (2.0 * PI).toFloat()
-
-        /** Longer than any fight: the brain fires the gun, never its cadence. */
-        const val TRIGGERED_INTERVAL = 1_000_000f
 
         /** What it spits while it rears and swims: fans at the bat, wider once it is enraged. */
         private val FAN = Volley(
@@ -951,12 +809,6 @@ class NagaBrain(
             healthFraction <= NAGA_PHASE_3_AT -> 3
             healthFraction <= NAGA_PHASE_2_AT -> 2
             else -> 1
-        }
-
-        /** Smoothstep over 0..1, for every move but the strike, which is linear. */
-        private fun eased(t: Float): Float {
-            val c = t.coerceIn(0f, 1f)
-            return c * c * (3f - 2f * c)
         }
     }
 }

@@ -16,16 +16,16 @@ action. Past the tune the layers are a trap beat growing under the stage's own i
   readout and a new layer land together. Under the tune the thresholds are two rungs apart, over it
   one; the kit and the tune, which take two, are heard far off on the first (`Place.FAR`), so no
   rung goes by unheard. Fury is the boss's, or a SUPERNOVA streak's. It and the tune wait for a
-  downbeat, the rest for a beat. A hit is a thud (a muffle and a dip), and the
-  streak it cost winds the music down a layer a beat, top first, rather than all at once. The
-  level-up dialog holds the music under a muffle instead of pausing it. The boss and each boss phase
-  get a break - the kit, the 808s and fury out, the bass, hats, tune and voices driving on, the
-  phase's shorter - and a slam on the downbeat; a fight never falls back to its bed, which sounded
-  like the fight ending at every phase. `GameScreen` feeds it at the very top of `update`, ahead of
-  every early return, because the music carries on under the level-up dialog. Pause pauses it; the
-  boss's death stops it dead and hands over to the victory's fanfare, and the bat's death to the
-  game over's track. That one belongs to the run while the bat falls and to `GameOverScreen` after,
-  and plays on across the change; each holds it while the player is away.
+  downbeat, the rest for a beat. A hit is a thud (a muffle and a dip), and the streak it cost winds
+  the music down a layer a beat, top first, rather than all at once. The level-up dialog holds the
+  music under a muffle instead of pausing it. The boss and each boss phase get a break - the kit,
+  the 808s and fury out, the bass, hats, tune and voices driving on, the phase's shorter - and a
+  slam on the downbeat; a fight never falls back to its bed, which sounded like the fight ending at
+  every phase. `GameScreen` feeds it (`RunMusic.steer`) at the very top of `update`, ahead of every
+  early return, because the music carries on under the level-up dialog. Pause pauses it; the boss's
+  death stops it dead and hands over to the victory's fanfare, and the bat's death to the game
+  over's track. That one belongs to the run while the bat falls and to `GameOverScreen` after, and
+  plays on across the change; each holds it while the player is away.
 - The layers make room for each other: `MusicDirector`'s `STANDING` says what level each plays at
   once others have arrived over it. The pads step back for the tune, the bass's sub for the 808s,
   and the tune moves up as the beat grows, to stay on top of it. Layers yield only to one in their
@@ -65,13 +65,16 @@ action. Past the tune the layers are a trap beat growing under the stage's own i
   at its end (`StemMixer.isLooping`, `hasEnded`) and starts from the top when played again.
 - Two threads touch the mixer, and there are no locks, which common code could not take anyway. The
   game thread only calls the setters, which swap in immutable orders; the audio thread owns the
-  rest. Every stem is decoded every chunk, heard or not: a stem's place in the music is how far it
-  has been read.
-- `GameScreen` opens its stage's music the first time it plays it and disposes it with itself, so a
-  run with music off never reads the stems and the next stage's run does not play over this one. The
-  settings say music is on until the host's store has answered (`ObservedAudioSettings`), which can
-  be a frame or two into a run that Android brings back in a new process, so `update` also stops
-  music that turns out to be off (`silenceMusicIfOff`).
+  rest. Every stem moves on every chunk, heard or not, as its place in the music is how far it has
+  been read, but only what is heard is decoded: a silent one is moved on by `Cursor.skip`, which
+  lands on the same frame reading would have.
+- `RunMusic` is what a run plays: its stage's music with the director over it, the victory's
+  fanfare, and the game over's track from the bat's death on, each held where it is by a pause.
+  `GameScreen` says when. It opens its stage's music the first time it plays it and disposes it with
+  the run, so a run with music off never reads the stems and the next stage's run does not play over
+  this one. The settings say music is on until the host's store has answered
+  (`ObservedAudioSettings`), which can be a frame or two into a run that Android brings back in a
+  new process, so `update` also stops music that turns out to be off (`silenceIfOff`).
 - A stage's boss can be fought to a piece of its own (`StageMusic.boss`; the lagoon's Naga): as it
   arrives the stage's music is disposed and the boss's opened, with a director of its own, which
   opens it in the entrance's break, from its first note, and slams everything in on its second bar
@@ -84,3 +87,27 @@ action. Past the tune the layers are a trap beat growing under the stage's own i
   `MusicStemTest` holds them together: every stem whole bars at the declared tempo, and every stem's
   length dividing the longest, so the layers stay in step however long the run goes. It reads every
   stage's whole `playlist`, the endless stage's remixes included.
+
+## Sound effects
+
+- `SoundEffect` (`:game`) lists the effects with their volumes, and `SoundBoard` plays them, holding
+  back one asked for again within its gap. What plays them is each platform's own: `SoundPool` on
+  Android, `Clip`s on the desktop, `AVAudioPlayer`s on iOS and a buffer source per play in the
+  browser.
+- An effect played over itself stacks on every platform. `SoundPool` and the browser do that by
+  themselves; a `Clip` and an `AVAudioPlayer` play one sound at a time, so there an effect takes
+  another of them for as long as its last play lasts (`SoundCopies`). An iOS player starting over
+  cuts off what it was playing, and a `Clip` still being heard loses what is asked of it: it stops
+  at its end, replayed or not, so an effect replayed on one clip was silent every second time.
+- A `Clip` is stopped a moment before it is closed, or closing takes two seconds, holding the
+  device's lock.
+- **No effect is started on the game's thread**, but in the browser, which has only the one.
+  `SoundPool.play` opens an `AudioTrack` for nearly every effect and waits on the audio service for
+  it: 5 ms as a rule on a Galaxy M23 and up to 50, so every shot that hit could drop a frame. A
+  desktop's `Clip` starts at once until the device has gone to sleep, and then took 0.7 s.
+  `QueuedSound` hands them to a thread of the effects' own, on iOS a serial queue, in the order they
+  were asked for. One still waiting after 100 ms (`QueuedSound.LATEST`) is left out, or a device
+  that has just woken up would play all that waited for it at once. The effects' WAVs are still
+  loaded on the game's thread, as the run opens.
+- Measure this on a build that is not debuggable. A debuggable one drops a fifth to a third of its
+  frames on that phone for its own slowness, hits or not.

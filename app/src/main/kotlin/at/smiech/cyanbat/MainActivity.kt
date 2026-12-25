@@ -11,6 +11,7 @@ import android.view.Window
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -137,6 +138,11 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         requestWindowFeature(Window.FEATURE_NO_TITLE)
+        // Android 15 and up draw the menu under the system's bars and a display's cutout whether
+        // asked to or not, and the menu's screens keep clear of them by themselves. Older ones
+        // have to be asked: left alone, a phone held landscape lost a black strip beside its
+        // cutout and another under each bar, on every screen of the menu.
+        enableEdgeToEdge()
 
         AppLocale.start(this)
         audio = AndroidAudio(this)

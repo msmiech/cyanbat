@@ -31,13 +31,16 @@ class ImaAdpcmClip private constructor(
      *
      * Each block is decoded into the cursor's own buffer and restarts from the sample and step in
      * its header. That makes the loop exact: going back to the top is decoding the first block
-     * again, with nothing carried over.
+     * again, with nothing carried over. It is also what lets [skip] pass over frames undecoded.
      */
     inner class Cursor internal constructor() {
         private val block = ShortArray(framesPerBlock * channels)
-        private var blockIndex = -1
-        private var framesInBlock = 0
-        private var frameInBlock = 0
+
+        /** Which block [block] holds; none to begin with. */
+        private var decoded = -1
+
+        /** The next frame to read. */
+        private var position = 0
 
         /**
          * Writes the next [count] frames into [dst] as interleaved stereo in -1..1 and advances
@@ -47,34 +50,39 @@ class ImaAdpcmClip private constructor(
          */
         fun read(dst: FloatArray, offset: Int, count: Int) {
             var out = offset * 2
-            repeat(count) {
-                if (frameInBlock >= framesInBlock) nextBlock()
-                val base = frameInBlock * channels
-                val left = block[base] * SCALE
-                val right = if (channels > 1) block[base + 1] * SCALE else left
-                dst[out++] = left
-                dst[out++] = right
-                frameInBlock++
+            var remaining = count
+            while (remaining > 0) {
+                val index = position / framesPerBlock
+                if (index != decoded) {
+                    decodeBlock(index, block)
+                    decoded = index
+                }
+                val first = position - index * framesPerBlock
+                val run = minOf(remaining, framesPerBlock - first, frames - position)
+                for (frame in first until first + run) {
+                    val left = block[frame * channels] * SCALE
+                    val right = if (channels > 1) block[frame * channels + 1] * SCALE else left
+                    dst[out++] = left
+                    dst[out++] = right
+                }
+                skip(run)
+                remaining -= run
             }
+        }
+
+        /** Advances past the next [count] frames, looping as [read] does, without decoding them. */
+        fun skip(count: Int) {
+            position = ((position.toLong() + count) % frames).toInt()
         }
 
         /** Back to the first frame, as if the cursor had just been made. */
         fun rewind() {
-            blockIndex = -1
-            framesInBlock = 0
-            frameInBlock = 0
-        }
-
-        private fun nextBlock() {
-            blockIndex++
-            if (blockIndex * framesPerBlock >= frames) blockIndex = 0
-            framesInBlock = decodeBlock(blockIndex, block)
-            frameInBlock = 0
+            position = 0
         }
     }
 
-    /** Decodes block [index] into [out], interleaved, and returns how many frames it held. */
-    private fun decodeBlock(index: Int, out: ShortArray): Int {
+    /** Decodes block [index] into [out], interleaved. */
+    private fun decodeBlock(index: Int, out: ShortArray) {
         val start = dataOffset + index * blockAlign
         val end = minOf(start + blockAlign, dataOffset + dataLength)
         val count = minOf(framesPerBlock, frames - index * framesPerBlock)
@@ -117,7 +125,6 @@ class ImaAdpcmClip private constructor(
             }
             frame += 8
         }
-        return count
     }
 
     companion object {

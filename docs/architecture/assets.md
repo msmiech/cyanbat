@@ -85,8 +85,8 @@ kept as they were drawn, which `generate_title.py` and `generate_game_over.py` m
   a visible change.
 - The endless stage is never in the reel; it has no `STAGE_COVERAGE`.
 - `RunProbe` reads a handful of `GameScreen`'s private fields by reflection (`world`, `batId`,
-  `offer`, `stageComplete`, `progress`, `loadout`, `scoring`, `bannerText`, `bannerTime`,
-  `interlude`, `poison`). Renaming one still compiles; `RunProbeTest`, which flies a few seconds of
-  the cave, is what fails.
+  `levelUp`, `stageComplete`, `progress`, `loadout`, `scoring`, `banner`, `interlude`, `poison`),
+  and sets `LevelUpDialog.offer`. Renaming one still compiles; `RunProbeTest`, which flies a few
+  seconds of the cave, is what fails.
 - The same hosting tests `GameScreen` itself: `GameScreenTest` builds a run on a `DesktopGame`, sets
   up a moment through `RunProbe` and the public `enmGen`, and steps it with `update`.

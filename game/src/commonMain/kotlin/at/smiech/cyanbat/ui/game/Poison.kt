@@ -20,7 +20,7 @@ import at.smiech.cyanbat.util.POISON_SURGE
 import at.smiech.cyanbat.util.POISON_WASH
 import at.smiech.engine.EngineColors
 import at.smiech.engine.Graphics
-import kotlin.math.PI
+import at.smiech.engine.math.TWO_PI
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
@@ -129,9 +129,5 @@ class Poison {
                 color
             )
         }
-    }
-
-    private companion object {
-        const val TWO_PI = (2.0 * PI).toFloat()
     }
 }

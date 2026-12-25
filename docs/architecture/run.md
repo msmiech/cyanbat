@@ -47,10 +47,14 @@ and the list of these files.
   the bat safe should set the cooldown (`InvulnerabilitySystem.grant`), and it shows by itself. A
   won stage leaves the bat untouchable by `stageComplete` instead, with nothing left to hurt it, and
   does not show.
-- In-game text (HUD, banners, overlays) is drawn at frame coordinates in `GameScreen` and
-  `GameOverScreen`, in the player's language (see [Languages](languages.md)). The rows are
-  hard-coded, but every centered or right-aligned line is placed by its measured width, so
-  rewording one needs no new x.
+- What the run says over its world is drawn by a class or a file for each, which `GameScreen` holds
+  and asks: `RunHud` (score, wave, level, timer), `Banner`, `AchievementNotices`, `LevelUpDialog`,
+  `PauseOverlay`, `StageCompleteOverlay.kt` and `TouchControlsHud.kt`. They know nothing of the run:
+  they are handed what they show, and what a pick or a press does is `GameScreen`'s.
+- Their text, and `GameOverScreen`'s, is drawn at frame coordinates in the player's language (see
+  [Languages](languages.md)). The rows are hard-coded, but every centered or right-aligned line is
+  placed by its measured width (`OverlayPen`), so rewording one needs no new x. The HUD's lines are
+  put into words only when what they say changes, not every frame.
 
 ## Difficulty
 

@@ -8,7 +8,12 @@ import at.smiech.cyanbat.util.INTERLUDE_OFFER_SECONDS
 import at.smiech.cyanbat.util.INTERLUDE_RECOIL_SECONDS
 import at.smiech.cyanbat.util.INTERLUDE_RECOIL_X
 import at.smiech.cyanbat.util.INTERLUDE_RECOIL_Y
+import at.smiech.cyanbat.util.LETTERBOX_HEIGHT
 import at.smiech.cyanbat.util.LETTERBOX_SECONDS
+import at.smiech.engine.EngineColors
+import at.smiech.engine.Graphics
+import at.smiech.engine.math.smoothstep
+import kotlin.math.roundToInt
 
 /**
  * The cutscene between a stage's boss going down and its second boss's fight (see
@@ -80,17 +85,20 @@ class Interlude {
     val batY: Float get() = held(fromY, INTERLUDE_MARK_Y, INTERLUDE_RECOIL_Y)
 
     private fun held(from: Float, mark: Float, recoil: Float): Float {
-        val glide = eased((seconds - INTERLUDE_HOLD_SECONDS) / INTERLUDE_GLIDE_SECONDS)
+        val glide = smoothstep((seconds - INTERLUDE_HOLD_SECONDS) / INTERLUDE_GLIDE_SECONDS)
         val at = from + (mark - from) * glide
         if (bittenAt.isNaN()) return at
-        return at + recoil * eased((seconds - bittenAt) / INTERLUDE_RECOIL_SECONDS)
+        return at + recoil * smoothstep((seconds - bittenAt) / INTERLUDE_RECOIL_SECONDS)
     }
+}
 
-    private companion object {
-        /** Smoothstep over 0..1. */
-        fun eased(t: Float): Float {
-            val c = t.coerceIn(0f, 1f)
-            return c * c * (3f - 2f * c)
-        }
-    }
+/**
+ * The interlude's black bars across the top and bottom of a frame [width] by [height], [share] of
+ * the way in, eased, in whole frame pixels.
+ */
+internal fun Graphics.drawLetterbox(share: Float, width: Int, height: Int) {
+    val bar = (LETTERBOX_HEIGHT * smoothstep(share)).roundToInt()
+    if (bar <= 0) return
+    drawRect(0, 0, width, bar, EngineColors.BLACK)
+    drawRect(0, height - bar, width, bar, EngineColors.BLACK)
 }

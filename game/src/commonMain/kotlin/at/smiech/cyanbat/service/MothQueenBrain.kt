@@ -22,7 +22,6 @@ import at.smiech.engine.ecs.EnemyBehaviorComponent
 import at.smiech.engine.ecs.EnemyMovementType
 import at.smiech.engine.ecs.EntityId
 import at.smiech.engine.ecs.HealthComponent
-import at.smiech.engine.ecs.PlayerControlComponent
 import at.smiech.engine.ecs.ShieldComponent
 import at.smiech.engine.ecs.TintComponent
 import at.smiech.engine.ecs.TransformComponent
@@ -211,7 +210,7 @@ class MothQueenBrain(
     /** Draws back and comes level with the bat: from here she sweeps, wherever the bat goes. */
     private fun gather() {
         val rect = rectOf() ?: return
-        val level = batCenterY()?.let { it - rect.height / 2f } ?: rect.top
+        val level = world.livingBat()?.let { it.centerY - rect.height / 2f } ?: rect.top
         steer(
             EnemyBehaviorComponent(
                 EnemyMovementType.GLIDE,
@@ -266,16 +265,7 @@ class MothQueenBrain(
     }
 
     /** Her own box, or null once she is gone. */
-    private fun rectOf(): Rect? = world.getComponent(bossId, TransformComponent::class)?.rect
-
-    /** The living bat's height in the frame, or null. */
-    private fun batCenterY(): Float? {
-        for (id in world.query(PlayerControlComponent::class, TransformComponent::class)) {
-            if (world.getComponent(id, HealthComponent::class)?.alive == false) continue
-            return world.getComponent(id, TransformComponent::class)?.rect?.centerY
-        }
-        return null
-    }
+    private fun rectOf(): Rect? = world.rectOf(bossId)
 
     // endregion
 

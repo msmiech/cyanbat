@@ -5,6 +5,7 @@ import at.smiech.engine.Graphics
 import at.smiech.engine.Input
 import at.smiech.engine.Lighting
 import at.smiech.engine.Pixmap
+import at.smiech.engine.math.RADIANS_PER_DEGREE
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -341,7 +342,6 @@ class LightingSystem(
         const val DAYLIGHT = 0xFFFFFFFF.toInt()
 
         private const val OPAQUE = 0xFF000000.toInt()
-        private const val RADIANS_PER_DEGREE = 0.017453292f
         private const val DIRECTION_STEP = (2.0 * PI / Gloss.DIRECTIONS).toFloat()
 
         /** A glint fainter than this would not be seen, and is not drawn. */

@@ -23,8 +23,9 @@ import kotlin.math.tanh
  * thread reads once per chunk; everything else belongs to the audio thread. Each order is an
  * immutable object swapped in whole, so no lock is needed (and common code could not take one).
  *
- * Every stem is decoded on every chunk, audible or not, because a stem's position is how far it has
- * been read: one skipped while silent would come back out of step.
+ * Every stem moves on with every chunk, audible or not, because a stem's position is how far it has
+ * been read: one left standing while silent would come back out of step. Only what is heard is
+ * decoded, though, so a stage's opening costs the one or two stems it plays rather than all eight.
  *
  * Music loops unless told otherwise; see [isLooping]. Single tracks played once, like the game
  * over's, go through here too, so all music is decoded the same way on every platform.
@@ -229,12 +230,16 @@ class StemMixer(stems: List<ImaAdpcmClip>, grid: MusicGrid) {
 
     /**
      * Decodes the next [frames] frames of layer [index] and adds them to the mix at its level,
-     * dipping by [depth] of [dips]. False if it is silent throughout and added nothing.
+     * dipping by [depth] of [dips]. False if it is silent throughout and added nothing; its stem is
+     * then only moved on.
      */
     private fun add(index: Int, frames: Int, depth: Float): Boolean {
-        cursors[index].read(stem, 0, frames)
         val layer = layers[index]
-        if (layer.isSilentThrough(position, position + frames)) return false
+        if (layer.isSilentThrough(position, position + frames)) {
+            cursors[index].skip(frames)
+            return false
+        }
+        cursors[index].read(stem, 0, frames)
         for (f in 0 until frames) {
             val gain = layer.gainAt(position + f) * (1f - depth * dips[f])
             mix[2 * f] += stem[2 * f] * gain

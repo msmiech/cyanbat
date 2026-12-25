@@ -46,14 +46,13 @@ import at.smiech.engine.ecs.EntityId
 import at.smiech.engine.ecs.HealthComponent
 import at.smiech.engine.ecs.HitFlashComponent
 import at.smiech.engine.ecs.LightComponent
-import at.smiech.engine.ecs.PlayerControlComponent
 import at.smiech.engine.ecs.ShieldComponent
 import at.smiech.engine.ecs.TintComponent
 import at.smiech.engine.ecs.TransformComponent
 import at.smiech.engine.ecs.WeaponComponent
 import at.smiech.engine.ecs.World
 import at.smiech.engine.math.Rect
-import kotlin.math.PI
+import at.smiech.engine.math.TWO_PI
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.roundToInt
@@ -357,13 +356,13 @@ class CacoImpBrain(
      * the bat level with it or behind it.
      */
     private fun chargeTarget(rect: Rect): Pair<Float, Float> {
-        val bat = batCenter()
+        val bat = world.livingBat()
         var dx = -1f
         var dy = 0f
-        if (bat != null && bat.first < rect.centerX - LEVEL_CHARGE_WITHIN) {
-            val length = hypot(bat.first - rect.centerX, bat.second - rect.centerY)
-            dx = (bat.first - rect.centerX) / length
-            dy = (bat.second - rect.centerY) / length
+        if (bat != null && bat.centerX < rect.centerX - LEVEL_CHARGE_WITHIN) {
+            val length = hypot(bat.centerX - rect.centerX, bat.centerY - rect.centerY)
+            dx = (bat.centerX - rect.centerX) / length
+            dy = (bat.centerY - rect.centerY) / length
         }
         return (rect.left + dx * CHARGE_REACH) to (rect.top + dy * CHARGE_REACH)
     }
@@ -478,11 +477,14 @@ class CacoImpBrain(
                 val t = (moveTime / windupSeconds()).coerceAtMost(1f)
                 // A throb that quickens as the rush nears, over a wash that deepens.
                 val throb = 0.5f + 0.5f * sin(moveTime * (WINDUP_THROB + WINDUP_THROB * 2f * t))
-                withAlpha(CACO_IMP_WINDUP_TINT, WINDUP_TINT_ALPHA * t * (0.6f + 0.4f * throb))
+                EngineColors.withAlpha(
+                    CACO_IMP_WINDUP_TINT,
+                    WINDUP_TINT_ALPHA * t * (0.6f + 0.4f * throb),
+                )
             }
 
-            move == Move.CHARGE -> withAlpha(CACO_IMP_WINDUP_TINT, CHARGE_TINT_ALPHA)
-            phase == 4 && !burning -> withAlpha(CACO_IMP_COLD_TINT, COLD_TINT_ALPHA)
+            move == Move.CHARGE -> EngineColors.withAlpha(CACO_IMP_WINDUP_TINT, CHARGE_TINT_ALPHA)
+            phase == 4 && !burning -> EngineColors.withAlpha(CACO_IMP_COLD_TINT, COLD_TINT_ALPHA)
             else -> 0
         }
     }
@@ -502,25 +504,15 @@ class CacoImpBrain(
 
     // endregion
 
-    /** The living bat's center, or null. */
-    private fun batCenter(): Pair<Float, Float>? {
-        for (id in world.query(PlayerControlComponent::class, TransformComponent::class)) {
-            if (world.getComponent(id, HealthComponent::class)?.alive == false) continue
-            val rect = world.getComponent(id, TransformComponent::class)?.rect ?: continue
-            return rect.centerX to rect.centerY
-        }
-        return null
-    }
-
     /** Where its box's top would be to put its middle level with the bat's, or null with no bat. */
     private fun batCenterY(): Float? {
-        val bat = batCenter() ?: return null
+        val bat = world.livingBat() ?: return null
         val height = rectOf()?.height ?: 0f
-        return bat.second - height / 2f
+        return bat.centerY - height / 2f
     }
 
     /** Its own box, or null once it is gone. */
-    private fun rectOf(): Rect? = world.getComponent(bossId, TransformComponent::class)?.rect
+    private fun rectOf(): Rect? = world.rectOf(bossId)
 
     /**
      * Its charge, in turn: holding [STATION] and fighting from it, the [WINDUP], the [CHARGE]
@@ -580,10 +572,6 @@ class CacoImpBrain(
 
         private const val FLICKER_FAST = 13f
         private const val FLICKER_SLOW = 7.3f
-        private const val TWO_PI = (2.0 * PI).toFloat()
-
-        /** [color] at [alpha], 0..1, for a tint. */
-        private fun withAlpha(color: Int, alpha: Float): Int = EngineColors.withAlpha(color, alpha)
 
         /** What it opens with: straight bolts, and a fan between them. */
         val SMOULDERING_GUN = EnemyGun(

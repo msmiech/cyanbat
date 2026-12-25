@@ -137,6 +137,33 @@ class StemMixerTest {
         }
     }
 
+    /** A silent stem is not decoded, only moved on, and has to come back where it would have been. */
+    @Test
+    fun `a layer that was silent comes back in step`() {
+        val stem = ImaAdpcmClip.parse(
+            imaAdpcmWav(
+                ShortArray(3 * beat) { (sin(2 * PI * 97.0 * it / rate) * 16000).toInt().toShort() },
+                channels = 1,
+                sampleRate = rate
+            )
+        )
+
+        fun mixer() = StemMixer(listOf(stem), grid).apply {
+            setLayerLevel(0, 1f, Quantum.IMMEDIATE, 0f)
+        }
+
+        val heard = render(mixer(), 12 * beat)
+        val interrupted = mixer()
+        render(interrupted, beat)
+        interrupted.setLayerLevel(0, 0f, Quantum.IMMEDIATE, 0f)
+        val gap = render(interrupted, 6 * beat)
+        assertTrue(gap.takeLast(beat).all { it == 0f }, "silent in between")
+        interrupted.setLayerLevel(0, 1f, Quantum.IMMEDIATE, 0f)
+        render(interrupted, beat)
+        val back = render(interrupted, 4 * beat)
+        for (f in back.indices) assertEquals(heard[8 * beat + f], back[f], 0.0001f, "frame $f")
+    }
+
     /**
      * The pump: a held note of the bass pushes the other layer down as it strikes and lets it swell
      * back while it still rings.

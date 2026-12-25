@@ -7,7 +7,7 @@ import at.smiech.engine.Input
 import at.smiech.engine.Pixmap
 import at.smiech.engine.ecs.GameSystem
 import at.smiech.engine.ecs.World
-import kotlin.math.PI
+import at.smiech.engine.math.TWO_PI
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
@@ -319,7 +319,6 @@ class AtmosphereSystem(
 
     private companion object {
         const val AIR_SEED = 20261223
-        const val TWO_PI = (2.0 * PI).toFloat()
 
         /** What goes out at one edge comes back in this far past the other. */
         const val LONGEST = 12f

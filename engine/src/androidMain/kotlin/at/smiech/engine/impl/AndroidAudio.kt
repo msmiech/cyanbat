@@ -14,6 +14,10 @@ import java.io.IOException
 /**
  * Android [Audio]: sounds through a [SoundPool], and every piece of music through the shared
  * [StemMixer], played on an `AudioTrack`; see [Audio.newMusic] and [Audio.newLayeredMusic].
+ *
+ * The pool opens a track of its own for nearly every effect, there and then, which has the caller
+ * wait on the system's audio service. So a thread of the effects' own does the calling; see
+ * [QueuedSound].
  */
 class AndroidAudio(activity: Activity) : Audio {
     private val assets = activity.assets
@@ -26,6 +30,7 @@ class AndroidAudio(activity: Activity) : Audio {
                 .build()
         )
         .build()
+    private val effects = serviceThread("cyanbat-effects")
     private val layeredInstances = mutableListOf<LayeredMusic>()
 
     init {
@@ -38,7 +43,7 @@ class AndroidAudio(activity: Activity) : Audio {
         return try {
             // SoundPool duplicates the descriptor, so this one can be closed at once.
             val soundId = assets.openFd(filename).use { soundPool.load(it, 0) }
-            AndroidSound(soundId, soundPool)
+            QueuedSound(AndroidSound(soundId, soundPool)) { effects.execute(it) }
         } catch (exc: IOException) {
             throw IllegalStateException("Sound $filename could not be loaded", exc)
         }
@@ -51,7 +56,9 @@ class AndroidAudio(activity: Activity) : Audio {
         // Iterates a copy, because each instance removes itself from the list as it is disposed.
         layeredInstances.toList().forEach { it.dispose() }
         layeredInstances.clear()
-        soundPool.release()
+        // After the effects still queued, which play on it.
+        effects.execute(soundPool::release)
+        effects.shutdown()
     }
 
     private fun clip(name: String): ImaAdpcmClip =

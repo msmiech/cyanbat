@@ -88,6 +88,29 @@ class ImaAdpcmClipTest {
         }
     }
 
+    /** What keeps a silent stem in step without decoding it, past the end of the clip as well. */
+    @Test
+    fun `skipping leaves a cursor where reading would have`() {
+        val rate = 8000
+        val frames = 1234
+        val clip = ImaAdpcmClip.parse(
+            imaAdpcmWav(
+                sine(frames, 330.0, rate),
+                channels = 1,
+                sampleRate = rate
+            )
+        )
+        val whole = readAll(clip, frames * 4)
+        for (skipped in listOf(0, 1, 256, 1000, 1233, 1234, 1235, 3000)) {
+            val cursor = clip.cursor()
+            cursor.read(FloatArray(200), 0, 100)
+            cursor.skip(skipped)
+            val after = FloatArray(1000).also { cursor.read(it, 0, 500) }
+            val from = 2 * (100 + skipped)
+            assertContentEquals(whole.copyOfRange(from, from + 1000), after, "$skipped skipped")
+        }
+    }
+
     @Test
     fun `stereo keeps its sides apart`() {
         val rate = 8000

@@ -41,15 +41,22 @@ object EngineColors {
      *
      * Channel by channel in sRGB: not physically correct, but what a ramp between two hand-picked
      * palette colors wants. Alpha is interpolated too, so a fade to a transparent color works.
+     *
+     * Called for hundreds of colors a frame, by the sky's bands among others, so it allocates
+     * nothing.
      */
     fun lerp(from: Int, to: Int, t: Float): Int {
         val amount = t.coerceIn(0f, 1f)
-        var result = 0
-        for (shift in intArrayOf(24, 16, 8, 0)) {
-            val a = (from ushr shift) and 0xFF
-            val b = (to ushr shift) and 0xFF
-            result = result or (((a + (b - a) * amount).roundToInt() and 0xFF) shl shift)
-        }
-        return result
+        return (channel(from ushr 24, to ushr 24, amount) shl 24) or
+                (channel(from ushr 16, to ushr 16, amount) shl 16) or
+                (channel(from ushr 8, to ushr 8, amount) shl 8) or
+                channel(from, to, amount)
+    }
+
+    /** The lowest eight bits of [from] blended toward those of [to]; see [lerp]. */
+    private fun channel(from: Int, to: Int, amount: Float): Int {
+        val a = from and 0xFF
+        val b = to and 0xFF
+        return (a + (b - a) * amount).roundToInt()
     }
 }

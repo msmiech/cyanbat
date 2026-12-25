@@ -2,6 +2,7 @@ package at.smiech.cyanbat.ecs
 
 import at.smiech.cyanbat.resource.Backdrop
 import at.smiech.cyanbat.scenery.Day
+import at.smiech.cyanbat.scenery.smoothstep
 import at.smiech.engine.EngineColors
 import at.smiech.engine.Graphics
 import at.smiech.engine.Input
@@ -11,6 +12,7 @@ import at.smiech.engine.ecs.CrossfadeComponent
 import at.smiech.engine.ecs.GameSystem
 import at.smiech.engine.ecs.SpriteComponent
 import at.smiech.engine.ecs.World
+import at.smiech.engine.math.TWO_PI
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -401,7 +403,7 @@ class SkySystem(
     private fun drawMeteor(graphics: Graphics) {
         if (meteorAge < 0f) return
         val life = meteorAge / meteorLife
-        val fade = smooth(0f, 0.2f, life) * (1f - smooth(0.6f, 1f, life))
+        val fade = smoothstep(0f, 0.2f, life) * (1f - smoothstep(0.6f, 1f, life))
         val travelled = meteorAge * METEOR_SPEED
         val headX = meteorX + meteorDx * travelled
         val headY = meteorY + meteorDy * travelled
@@ -530,12 +532,6 @@ class SkySystem(
         return (if (wrapped < 0f) wrapped + frameWidth else wrapped).toInt()
     }
 
-    /** Eased 0..1 between [from] and [to], for the meteor's fade. */
-    private fun smooth(from: Float, to: Float, value: Float): Float {
-        val t = ((value - from) / (to - from)).coerceIn(0f, 1f)
-        return t * t * (3f - 2f * t)
-    }
-
     private companion object {
         const val SKY_SEED = 20260926
 
@@ -610,6 +606,5 @@ class SkySystem(
         const val METEOR_SPEED = 170f
         val METEOR_ALPHA = floatArrayOf(0.95f, 0.5f, 0.2f)
 
-        const val TWO_PI = (2.0 * PI).toFloat()
     }
 }

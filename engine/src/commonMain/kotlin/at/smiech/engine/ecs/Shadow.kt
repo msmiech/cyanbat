@@ -1,6 +1,7 @@
 package at.smiech.engine.ecs
 
 import at.smiech.engine.Lighting
+import at.smiech.engine.math.TWO_PI
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -65,8 +66,8 @@ internal object Shadow {
         val firstAngle = angle(points, from, first, lightX, lightY)
         val lastAngle = angle(points, from, last, lightX, lightY)
         var sweep = firstAngle - lastAngle
-        if (sweep > PI_F) sweep -= TWO_PI_F
-        if (sweep < -PI_F) sweep += TWO_PI_F
+        if (sweep > PI_F) sweep -= TWO_PI
+        if (sweep < -PI_F) sweep += TWO_PI
         val steps = maxOf(1, ceil(abs(sweep) / MAX_ARC_STEP).toInt())
         val far = reach * FAR_REACH
         for (step in 0..steps) {
@@ -109,7 +110,6 @@ internal object Shadow {
         atan2(points[from + 2 * corner + 1] - lightY, points[from + 2 * corner] - lightX)
 
     private const val PI_F = PI.toFloat()
-    private const val TWO_PI_F = (2.0 * PI).toFloat()
     private const val MAX_ARC_STEP = (PI / 4.0).toFloat()
     private const val FAR_REACH = 2f
 }

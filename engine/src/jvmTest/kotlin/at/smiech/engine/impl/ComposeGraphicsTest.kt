@@ -14,6 +14,7 @@ import at.smiech.engine.Dither
 import at.smiech.engine.EngineColors
 import at.smiech.engine.Graphics
 import at.smiech.engine.Lighting
+import at.smiech.engine.Pixmap
 import at.smiech.engine.Raster
 import kotlin.math.roundToInt
 import kotlin.test.Test
@@ -281,6 +282,95 @@ class ComposeGraphicsTest {
             flashed.pixels().filter { flashed[it.first, it.second] == EngineColors.WHITE }.toSet()
         assertTrue(sprite.size > 100, "the turned sprite drew ${sprite.size} pixels")
         assertEquals(sprite, lit)
+    }
+
+    /**
+     * A turned sprite's picture is kept for the frame after, for a sprite that has only moved. So a
+     * run of frames has to come out as each would on its own, through all that can happen to a
+     * sprite between two: it moves, turns, changes its frame or its size, is joined by another ahead
+     * of it or goes, and the grid under it gets finer.
+     */
+    @Test
+    fun `turned sprites come out the same whatever the frames before held`() {
+        class Turned(
+            val x: Int,
+            val y: Int,
+            val degrees: Float,
+            val srcX: Int = 0,
+            val size: Int = 18,
+        )
+
+        fun ComposeGraphics.frame(sprite: Pixmap, sprites: List<Turned>): List<Int> {
+            clear(EngineColors.BLACK)
+            for (it in sprites) {
+                drawPixmap(sprite, it.x, it.y, it.srcX, 0, 4, 5, it.size, 15, it.degrees)
+            }
+            return render(1f).let { it.region(0, 0, it.width, it.height) }
+        }
+
+        val still = Turned(10, 12, 33f)
+        val frames = listOf(
+            1 to listOf(still),
+            1 to listOf(still),
+            1 to listOf(Turned(31, 5, 33f)),
+            1 to listOf(Turned(31, 5, 80f)),
+            1 to listOf(Turned(31, 5, 80f, srcX = 2)),
+            1 to listOf(Turned(31, 5, 80f, srcX = 2, size = 12)),
+            1 to listOf(still, Turned(31, 5, 80f), Turned(20, 25, 80f)),
+            1 to listOf(Turned(33, 6, 80f), still),
+            3 to listOf(Turned(33, 6, 80f), still),
+            3 to listOf(still),
+            1 to listOf(still),
+        )
+        val running = graphics(64, 48)
+        val sprite = running.newPixmap("sprite")
+        frames.forEachIndexed { index, (grid, sprites) ->
+            running.gridScale = grid
+            val run = running.frame(sprite, sprites)
+            val alone = graphics(64, 48).run {
+                gridScale = grid
+                frame(newPixmap("sprite"), sprites)
+            }
+
+            assertTrue(alone.any { it != EngineColors.BLACK }, "frame $index is empty")
+            assertEquals(alone, run, "frame $index")
+        }
+    }
+
+    /**
+     * What a turned sprite looks like is its angle's doing alone. Worked out where it stood, its
+     * edge took a pixel more here and there and gave it back again as it moved.
+     */
+    @Test
+    fun `a turned sprite looks the same wherever it is`() {
+        val graphics = graphics(640, 360)
+        val sprite = graphics.newPixmap("sprite")
+        for (degrees in listOf(5f, 30f, 45f, 90f, 135f, 217f, -60f)) {
+            val looks = listOf(20 to 20, 333 to 141, 601 to 322).map { (x, y) ->
+                graphics.clear(EngineColors.BLACK)
+                graphics.drawPixmap(sprite, x, y, 0, 0, 6, 5, 18, 15, degrees)
+                graphics.render(1f).region(x - 8, y - 8, 34, 31)
+            }
+            assertEquals(1, looks.toSet().size, "at $degrees degrees")
+        }
+    }
+
+    /** Layouts are kept, but not without end: a score is a new string with every kill. */
+    @Test
+    fun `a string is drawn the same after a great many others`() {
+        val graphics = graphics(160, 48)
+        fun frame(text: String): List<Int> {
+            graphics.clear(EngineColors.BLACK)
+            graphics.drawString(text, PEN_X, 32, 15, EngineColors.WHITE)
+            return graphics.render(1f).let { it.region(0, 0, it.width, it.height) }
+        }
+
+        val first = frame("Score: 0")
+        val width = graphics.measureString("Score: 0", 15)
+        for (score in 1..200) graphics.measureString("Score: $score", 15)
+
+        assertEquals(first, frame("Score: 0"))
+        assertEquals(width, graphics.measureString("Score: 0", 15))
     }
 
     /**
