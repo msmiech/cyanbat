@@ -74,7 +74,7 @@ class OrbitSystemTest {
 
     /** What an orb strikes is thrown the way the ring swings it, harder the faster it turns. */
     @Test
-    fun `an orb is swung along its ring, whatever the bat does`() {
+    fun `an orb is swung along its ring whatever the bat does`() {
         val orb = orb(0f)
         val swing = world.getComponent(orb, OrbComponent::class)!!
         step()
