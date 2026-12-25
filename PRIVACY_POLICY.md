@@ -1,6 +1,6 @@
 ## CyanBat privacy policy
 
-_Last updated: December 23, 2026_
+_Last updated: December 25, 2026_
 
 Welcome to CyanBat!
 
@@ -17,6 +17,12 @@ crash reporting, and it never connects to the internet (the Android app does not
 `INTERNET` permission; the browser version only downloads the game's own files from the site it is
 served from). Touch, keyboard and controller input is used only to play the game and is never
 recorded.
+
+The site of the browser version is hosted by Cloudflare. As with any website, your browser sends the
+host your IP address and the usual details of a request, such as which browser it is, and Cloudflare
+processes them to deliver the site and protect it; see
+[Cloudflare's privacy policy](https://www.cloudflare.com/privacypolicy/). The game itself neither
+reads nor stores them.
 
 ### What data the game stores on your device
 

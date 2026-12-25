@@ -83,9 +83,9 @@ In the browser, served from Gradle on `localhost:8080`:
 ```
 
 `./gradlew :web:wasmJsBrowserDistribution` builds the optimized site into
-`web/build/dist/wasmJs/productionExecutable`, which any static web server can host. It needs a
-browser with WebAssembly garbage collection: Chrome or Edge 119, Firefox 120, or Safari 18.2, or
-later.
+`web/build/dist/wasmJs/productionExecutable`, which any static web server can host;
+[Hosting the browser build](#hosting-the-browser-build) has the one set up here. It needs a browser
+with WebAssembly garbage collection: Chrome or Edge 119, Firefox 120, or Safari 18.2, or later.
 
 iPhone and iPad, on a Mac with Xcode 26 and [XcodeGen](https://github.com/yonaskolb/XcodeGen):
 
@@ -364,6 +364,27 @@ always has.
 
 Desktop installers are unsigned, so Windows SmartScreen and macOS Gatekeeper will warn on first run.
 Fixing that needs a paid code-signing certificate and an Apple developer account.
+
+### Hosting the browser build
+
+A version tag also puts the browser version online: the **Deploy web** workflow builds the site and
+deploys it to Cloudflare Workers, as static files that no code of ours stands in front of. A
+suffixed tag, a pre-release, leaves the site as it is. Run by hand from the Actions tab, the workflow
+deploys the branch it is run on, for real: it has no rehearsal.
+
+[web/wrangler.jsonc](web/wrangler.jsonc) says where the site goes: `cyanbat` on the account's
+`workers.dev` subdomain, or a domain of your own. Settle on the address before sharing it, since a
+browser keeps the highscores by address and a move leaves them behind.
+
+It needs a free Cloudflare account that has its `workers.dev` subdomain, which the dashboard sets up
+under **Workers & Pages**, and two more repository secrets:
+
+| Secret                  | What it is                                                               |
+|-------------------------|--------------------------------------------------------------------------|
+| `CLOUDFLARE_API_TOKEN`  | An API token made from Cloudflare's **Edit Cloudflare Workers** template |
+| `CLOUDFLARE_ACCOUNT_ID` | The account's ID, shown under **Workers & Pages**                        |
+
+Without them the workflow fails before it builds anything, and the release is not affected.
 
 ## 🛠 Tech stack
 

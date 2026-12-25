@@ -18,8 +18,9 @@ rather than work around it.
 - Work on a branch (see Conventions). Never commit to `main` or push to it, never force-push or
   rewrite pushed history, and never merge a PR: the owner merges on GitHub.
 - Commit, push and open a PR only when the task asks for it.
-- Never create, move or push a tag, and never run the Release workflow: a tag publishes a release to
-  players.
+- Never create, move or push a tag, and never run the Release or the Deploy web workflow: a tag
+  publishes a release to players, and Deploy web, by a tag or by hand, replaces the site they play
+  on.
 - Leave `cyanbat.version` and the iOS app's versions alone outside a version bump PR.
 - Never skip a check to get a change through: no `--no-verify`, no disabled or deleted test, no
   loosened lint, no `@Suppress` added to quiet one.
@@ -253,6 +254,8 @@ every change goes in this file, and what explains one part goes in that part's.
       the desktop installers and an unsigned iOS `.ipa`. A `-rcN` suffix publishes a pre-release.
       Running the workflow by hand is a rehearsal that publishes nothing. Both are the owner's to
       do.
+    - The same tag, unless it is suffixed, makes the Deploy web workflow put the browser version on
+      Cloudflare, by `web/wrangler.jsonc`. Running that one by hand is no rehearsal: it deploys.
     - When the owner asks an agent for a release: tag `origin/main`'s head once CI has passed on
       it, as a lightweight tag like the ones before; watch the run to its end, and read how it
       ended from the run (`gh run view`), as a watcher can exit with an error on a run that
