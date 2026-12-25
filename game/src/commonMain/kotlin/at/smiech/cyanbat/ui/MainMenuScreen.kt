@@ -48,7 +48,9 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import at.smiech.cyanbat.resources.Res
@@ -76,6 +78,9 @@ import kotlin.math.sqrt
 /** The main screen's buttons, top to bottom and then Exit: the places its cursor can be. */
 private enum class MainChoice { START, ACHIEVEMENTS, SETTINGS, HELP, CREDITS, EXIT }
 
+/** The choices in the column of buttons, top to bottom: all but Exit, which sits apart. */
+private val COLUMN_CHOICES = MainChoice.entries - MainChoice.EXIT
+
 /**
  * The title screen's cursor. Its buttons sit on a dark sky and are filled with the theme's primary,
  * so the cursor is the bat's own cyan, pale enough to stand out from both.
@@ -100,6 +105,9 @@ private val TITLE_HEIGHT = 88.dp
 
 /** The narrowest the buttons are: wide enough to read as a column, whatever their words. */
 private val BUTTON_WIDTH = 180.dp
+
+/** The room between the title and the buttons on a screen held upright. */
+private val UPRIGHT_GAP = 48.dp
 
 /**
  * The room between the screen's edges and the title and buttons, where nothing of the system's is
@@ -250,9 +258,7 @@ private fun MainMenuContent(
 }
 
 /**
- * The title over the buttons, and Exit apart from them at the bottom right. Held landscape, the
- * title tops the screen and the buttons sit at the left of the sky under it; held [upright], where
- * that would leave a tall gap between the two, they are one block in the middle of the screen.
+ * The title and the buttons (see [TitleAndButtons]), and Exit apart from them at the bottom right.
  */
 @Composable
 private fun MainMenuLayout(
@@ -266,31 +272,28 @@ private fun MainMenuLayout(
     // margin on its side rather than adding to it, or a phone held landscape would lose the height
     // its buttons need to the status bar and the gesture bar.
     Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.union(MARGINS))) {
-        Column(
+        TitleAndButtons(
+            upright = upright,
             modifier = Modifier.fillMaxSize(),
-            verticalArrangement = if (upright) Arrangement.Center else Arrangement.Top,
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            // Sized here rather than by the picture, whose size in dp would follow the screen's
-            // density: on a desktop, at a density of one, it came out twice a phone's.
-            Image(
-                painter = painterResource(Res.drawable.title),
-                contentDescription = stringResource(Res.string.title_image_description),
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.height(TITLE_HEIGHT),
-            )
-            val buttons = @Composable {
+            title = {
+                // Sized here rather than by the picture, whose size in dp would follow the screen's
+                // density: on a desktop, at a density of one, it came out twice a phone's.
+                Image(
+                    painter = painterResource(Res.drawable.title),
+                    contentDescription = stringResource(Res.string.title_image_description),
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.height(TITLE_HEIGHT),
+                )
+            },
+            buttons = {
                 Column(
-                    modifier = Modifier.width(IntrinsicSize.Max),
+                    // Scrolls where even the whole height is too little for them, as in a very
+                    // large font, rather than cutting the last ones off.
+                    modifier = Modifier.width(IntrinsicSize.Max)
+                        .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    for (choice in listOf(
-                        MainChoice.START,
-                        MainChoice.ACHIEVEMENTS,
-                        MainChoice.SETTINGS,
-                        MainChoice.HELP,
-                        MainChoice.CREDITS
-                    )) {
+                    for (choice in COLUMN_CHOICES) {
                         MenuButton(
                             choice,
                             cursor.getValue(choice),
@@ -299,17 +302,8 @@ private fun MainMenuLayout(
                         )
                     }
                 }
-            }
-            if (upright) {
-                Spacer(Modifier.height(48.dp))
-                buttons()
-            } else {
-                // In the middle of the sky under the title.
-                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
-                    buttons()
-                }
-            }
-        }
+            },
+        )
         if (canExit) {
             MenuButton(
                 MainChoice.EXIT,
@@ -317,6 +311,59 @@ private fun MainMenuLayout(
                 onChoose,
                 Modifier.align(Alignment.BottomEnd),
             )
+        }
+    }
+}
+
+/**
+ * Places the [title] and the column of [buttons] by the room there is for them.
+ *
+ * Held landscape, the title tops the screen and the buttons sit at the left, in the middle of the
+ * sky under it. Where that sky is too short for them, as on many phones once the system's bars are
+ * taken off, the buttons have the whole height instead and the title tops what is left beside them:
+ * squeezed in under it, the last button was cut down to a sliver. Held [upright], where the buttons
+ * at the left would leave a tall gap, the two are one block in the middle of the screen.
+ *
+ * Decided by measuring the buttons rather than by the screen's size, since how tall they are goes
+ * with the player's font size.
+ */
+@Composable
+private fun TitleAndButtons(
+    upright: Boolean,
+    title: @Composable () -> Unit,
+    buttons: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Layout(
+        contents = listOf(title, buttons),
+        modifier = modifier,
+    ) { (titles, columns), constraints ->
+        val width = constraints.maxWidth
+        val height = constraints.maxHeight
+        val titleHeight = TITLE_HEIGHT.roundToPx()
+        val gap = if (upright) UPRIGHT_GAP.roundToPx() else 0
+        val underTitle = (height - titleHeight - gap).coerceAtLeast(0)
+
+        val column = columns.single().measure(
+            Constraints(maxWidth = width, maxHeight = if (upright) underTitle else height)
+        )
+        val beside = column.height > underTitle
+        // Never wider than its room, so it shrinks rather than run into the buttons beside it.
+        val titleLeft = if (beside) column.width else 0
+        val top = titles.single().measure(Constraints(maxWidth = width - titleLeft))
+
+        layout(width, height) {
+            val above = if (upright) (underTitle - column.height) / 2 else 0
+            top.placeRelative(titleLeft + (width - titleLeft - top.width) / 2, above)
+            when {
+                upright -> column.placeRelative(
+                    (width - column.width) / 2,
+                    above + titleHeight + gap,
+                )
+
+                beside -> column.placeRelative(0, (height - column.height) / 2)
+                else -> column.placeRelative(0, titleHeight + (underTitle - column.height) / 2)
+            }
         }
     }
 }
